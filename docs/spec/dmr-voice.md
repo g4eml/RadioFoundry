@@ -218,9 +218,27 @@ in two superframes. Playback starts at the burst that completed the LC. A new ta
 passing overs without a header) switches the caller from the embedded LC. The host tests cover joining at burst C,
 the lone burst, the stale LC needing confirmation, a fresh LC taken at once, and a talker change.
 
-A call lost for a moment, with no terminator heard, ends and has to be joined again. Where the modem can prove the
-same call is back, that takes one superframe instead of two, and it counts as one call
-([dmr-modem.md](dmr-modem.md) 2.4).
+A call lost for a moment, with no terminator heard, is held for `DMR_VOICE_HOLD_MS` (990 ms, `hal_dmr_modem.h`): the
+stack keeps the call, and a modem driver with a timer of its own keeps the call's slot timing and voice access as long.
+The voice after a dropout on a weak signal then plays from its first burst, with no late entry. A call gone longer
+ends and has to be joined again. Where the modem can prove the same call is back, that takes one superframe instead of
+two, and it counts as one call ([dmr-modem.md](dmr-modem.md) 2.4). The shorter windows over bursts (a late entry's
+pair, a terminated call's late bursts, a PI header's wait, data shown as received) stay at 390 ms (`DMR_CALL_GAP_MS`).
+
+### 4.1 Concealment
+
+`core/dmr/ambe/ambeVoice.c` plays a frame whose C0 word the FEC can't correct, a lost frame and an underrun (nothing
+queued yet) the same way:
+
+| Bad frames in a row | Played |
+|---|---|
+| 1-3 (`AMBE_VOICE_REPEAT`) | the last good frame again, full level |
+| 4-10 (`AMBE_VOICE_FADE`, 140 ms) | the last good frame again, its level falling to 0 across the run |
+| more | silence |
+
+A gap's lost frames reach the sink in one go with the burst after it. Its underruns concealed the gap while it went on,
+so that many lost frames are dropped, not played again, and lost frames never take the last `AMBE_VOICE_LOST_ROOM`
+(3) queue entries: the burst's own frames always have room.
 
 ## 5. Privacy
 

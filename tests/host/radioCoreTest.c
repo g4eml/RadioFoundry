@@ -2217,7 +2217,7 @@ static void test_dmr_rx(void)
 	hear_call(true, 3100, 9997777, 2, 1, false);
 	CHECK(sm.view.state == RS_RX && d->state == RDMR_RX_OTHER && d->call.dst == 3100 && !hw.led[LED_GREEN]);
 	CHECK(!radio_view_wakes(&sm.view));	// one we don't play doesn't
-	run(500);			// fades out
+	run(DMR_CALL_FADE_MS + 110);	// fades out
 	CHECK(sm.view.state == RS_IDLE);
 	// MONITOR on DMR: a short press toggles digital monitor (the hear all latch) on its release (#19)
 	req(RREQ_MONITOR, 1);
@@ -2539,7 +2539,7 @@ static void test_vfo_dmr(void)
 	CHECK(d->last_ms != 0 && d->last.dst == 9 && d->last.src == 9995555);
 	hear_call(true, 3100, 9997777, 1, 1, false);
 	CHECK(d->state == RDMR_RX_OTHER);
-	run(500);
+	run(DMR_CALL_FADE_MS + 110);
 	hear_call(true, 9, 9995555, 5, 1, false);	// another color code: not heard
 	CHECK(sm.view.state == RS_IDLE);
 	run(500);
@@ -4440,7 +4440,7 @@ static void test_ui_requests(void)
 	CHECK(d->hear_all && d->hear_all_latch);
 	hear_call(true, 3100, 9997777, 2, 1, false);
 	CHECK(d->state == RDMR_RX);
-	run(500);
+	run(DMR_CALL_FADE_MS + 110);
 	req(RREQ_DMR_HEAR_ALL, 0);
 	CHECK(!d->hear_all && !d->hear_all_latch);
 	req(RREQ_REPLY_CANCEL, 0);		// TG 3100's reply window would let it through

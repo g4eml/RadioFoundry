@@ -473,8 +473,8 @@ the mode). DMR's monitor key is digital monitor and leaves it IDLE.
 On DMR the pill shows TX whenever the stack is on the air, with or without PTT. Data burst lists (ARS, SMS, a
 position, a call alert or its ACK, the IP gateway, a roaming probe) set `RS_TX` with `RDMR_TX_DATA` (`dmr_follow`).
 Home keeps its own screen for them, and the activity line says SENDING instead of TALKING (in dual watch, "SENDING on
-A"). The pill shows RX while data or CSBK bursts arrive on our slot and color code, until the call fade time
-(`DMR_CALL_FADE_MS`) after the last one, even with no call running (`dmr_call.c` `data_receiving`). The green LED
+A"). The pill shows RX while data or CSBK bursts arrive on our slot and color code, until 390 ms
+(`DMR_CALL_GAP_MS`) after the last one, even with no call running (`dmr_call.c` `data_receiving`). The green LED
 stays for a call being played.
 
 The status strip's GPS icon, left of the signal bars: a satellite dish, rim up and to the right, as tall as the bars.

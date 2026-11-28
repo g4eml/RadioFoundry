@@ -32,12 +32,14 @@
 
 #define AMBE_VOICE_QUEUE	8	// frames each way (160 ms), power of two
 #define AMBE_VOICE_PRIME	3	// frames queued before RX playback starts
-#define AMBE_VOICE_REPEAT	3	// bad / missing frames concealed by repeating the last good one, then silence
+#define AMBE_VOICE_REPEAT	3	// bad / missing frames concealed by repeating the last good one at full level
+#define AMBE_VOICE_FADE		7	// ... then this many more repeats fading to silence (140 ms), then silence
+#define AMBE_VOICE_LOST_ROOM	3	// queue entries a frame reported lost leaves free: the next burst's frames
 
 typedef struct {
 	uint32_t rx_in;		// frames the call stack handed in (the sink's frame calls)
 	uint32_t rx_frames;	// frames decoded and played
-	uint32_t rx_concealed;	// blocks played as a repeat of the last good frame (bad, lost, underrun)
+	uint32_t rx_concealed;	// blocks played as a repeat of the last good frame, full or fading (bad, lost, underrun)
 	uint32_t rx_silence;	// blocks muted during a call (concealment exhausted, or no frame to repeat)
 	uint32_t rx_calls;	// calls that started playing
 	uint32_t rx_queue_max;	// most frames queued at once (of AMBE_VOICE_QUEUE)
