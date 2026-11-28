@@ -337,29 +337,32 @@ static void test_helpers(void)
 	CHECK(radio_am_tune_hz(118008330) == 118008330);	// a codeplug holding the frequency itself
 	CHECK(radio_am_tune_hz(118020000) == 118020000);	// no channel: as stored
 	CHECK(radio_am_tune_hz(107995000) == 107995000 && radio_am_tune_hz(146010000) == 146010000);	// outside the band
-	// 8.33 kHz: name to name through the 8.33 kHz names (x.x05, x.x10, x.x15); a 25 kHz name starts between two
+	// 8.33 kHz: name to name through every channel name, the 25 kHz ones too (x.x00, x.x05, x.x10, x.x15); x.x20 none
 	CHECK(radio_am_step_833(118000000, 1) == 118005000);	// the same channel, its 8.33 kHz name
 	CHECK(radio_am_step_833(118000000, -1) == 117990000);
 	CHECK(radio_am_step_833(118025000, 1) == 118030000 && radio_am_step_833(118025000, -1) == 118015000);
-	CHECK(radio_am_step_833(118020000, 1) == 118030000 && radio_am_step_833(118020000, -1) == 118015000);
+	CHECK(radio_am_step_833(118020000, 1) == 118025000 && radio_am_step_833(118020000, -1) == 118015000);
 	CHECK(radio_am_step_833(118005000, 1) == 118010000);
 	CHECK(radio_am_step_833(118010000, 1) == 118015000);
-	CHECK(radio_am_step_833(118015000, 1) == 118030000);	// past the x.x20 that names nothing
-	CHECK(radio_am_step_833(118030000, -1) == 118015000);
-	CHECK(radio_am_step_833(118005000, -1) == 117990000);
-	CHECK(radio_am_step_833(118015000, 2) == 118035000);
+	CHECK(radio_am_step_833(118015000, 1) == 118025000);	// past the x.x20 that names nothing
+	CHECK(radio_am_step_833(118030000, -1) == 118025000);
+	CHECK(radio_am_step_833(118005000, -1) == 118000000);	// the same channel, its 25 kHz name
+	CHECK(radio_am_step_833(118015000, 2) == 118030000);
 	CHECK(radio_am_step_833(118008330, 1) == 118015000);	// the frequency itself, in 10 Hz units
 	CHECK(radio_am_step_833(118008330, -1) == 118005000);
 	CHECK(radio_am_step_833(118005500, 1) == 118010000);	// off the grid: the nearest in dir
 	CHECK(radio_am_step_833(118005500, -1) == 118005000);
+	CHECK(radio_am_step_833(118024000, 1) == 118025000);	// up lands on a 25 kHz channel's 25 kHz name
+	CHECK(radio_am_step_833(118000500, -1) == 118005000);	// down on its 8.33 kHz name
 	CHECK(radio_am_step_833(146000000, 1) == 146008333);	// outside the band: the grid frequency
-	// Many 8.33 steps don't drift: 30 up from 118.000 are the 30 channels from 118.000, the last 118.240 at 118.241667
+	// Many 8.33 steps don't drift: 30 up from 118.000 are 30 names, four a 25 kHz block: 118.185, the channel at
+	// 118.183333
 	uint32_t hz = 118000000;
 	for (int i = 0; i < 30; i++) {
 		hz = radio_am_step_833(hz, 1);
 	}
-	CHECK(hz == 118240000 && radio_am_tune_hz(hz) == 118241667);
-	// and 29 down come back to 118.005, the first of them
+	CHECK(hz == 118185000 && radio_am_tune_hz(hz) == 118183333);
+	// and 29 down come back to 118.005, the first step
 	for (int i = 0; i < 29; i++) {
 		hz = radio_am_step_833(hz, -1);
 	}
@@ -543,7 +546,10 @@ static void test_vfo_steps(void)
 	run(30);
 	req(RREQ_VFO_STEP, 2);
 	run(30);
-	CHECK(sm.view.ch.rx_hz == 118030000 && hw.rx_hz == 118025000);
+	CHECK(sm.view.ch.rx_hz == 118025000 && hw.rx_hz == 118025000);	// .015 then the 25 kHz name .025
+	req(RREQ_VFO_STEP, 1);
+	run(30);
+	CHECK(sm.view.ch.rx_hz == 118030000 && hw.rx_hz == 118025000);	// the same channel, its 8.33 kHz name
 	req(RREQ_VFO_STEP_SIZE, RADIO_AM_STEP_25K);
 	req(RREQ_VFO_STEP, -1);
 	run(30);

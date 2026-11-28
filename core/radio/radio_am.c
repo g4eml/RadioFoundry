@@ -42,15 +42,27 @@ uint32_t radio_am_tune_hz(uint32_t hz)
 
 uint32_t radio_am_step_833(uint32_t hz, int dir)
 {
-	// A name (whole 5 kHz in the air band) steps through the 8.33 kHz names in order, those ending in 5, 10 and 15 kHz
-	// of each 25 kHz block: 118.000 goes up to 118.005, though both name the channel at 118.000. A 25 kHz name (x.x00,
-	// x.x25) or one that is no channel (x.x20) starts between two of them
-	if (radio_am_band(hz) && hz % 5000u == 0) {
+	// In the air band the step goes through every channel name in order, the 25 kHz ones too, as both are assigned:
+	// 118.000, .005, .010, .015, .025, .030. 118.000 and 118.005 name the same channel and are still two steps. Only
+	// x.x20 names nothing and is passed over
+	if (radio_am_band(hz) && dir != 0) {
 		uint32_t khz = hz / 1000u;
-		for (int i = 0; i < (dir < 0 ? -dir : dir); i++) {
+		int left = dir < 0 ? -dir : dir;
+		if (hz % 5000u != 0) {
+			// A frequency typed finer: first the name, in dir, whose channel is beyond it (more than the codeplug's
+			// 10 Hz units away), so up from 118.0055 is 118.010 and down 118.005
+			int64_t f = hz;
+			khz = dir < 0 ? (hz + 4999u) / 5000u * 5u + 5u : hz / 5000u * 5u;	// the first name tried is the next in dir
 			do {
 				khz = dir < 0 ? khz - 5u : khz + 5u;
-			} while (khz % 25u == 0 || khz % 25u == 20u);
+			} while (radio_am_name_hz(khz) == 0 ||
+				 (dir < 0 ? (int64_t)radio_am_name_hz(khz) >= f - 10 : (int64_t)radio_am_name_hz(khz) <= f + 10));
+			left--;
+		}
+		for (; left > 0; left--) {
+			do {
+				khz = dir < 0 ? khz - 5u : khz + 5u;
+			} while (radio_am_name_hz(khz) == 0);
 		}
 		return khz * 1000u;
 	}
