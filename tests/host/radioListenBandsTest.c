@@ -337,8 +337,11 @@ static void test_helpers(void)
 	CHECK(radio_am_tune_hz(118008330) == 118008330);	// a codeplug holding the frequency itself
 	CHECK(radio_am_tune_hz(118020000) == 118020000);	// no channel: as stored
 	CHECK(radio_am_tune_hz(107995000) == 107995000 && radio_am_tune_hz(146010000) == 146010000);	// outside the band
-	// 8.33 kHz: channel to channel, landing on the names
-	CHECK(radio_am_step_833(118000000, 1) == 118010000);
+	// 8.33 kHz: name to name through the 8.33 kHz names (x.x05, x.x10, x.x15); a 25 kHz name starts between two
+	CHECK(radio_am_step_833(118000000, 1) == 118005000);	// the same channel, its 8.33 kHz name
+	CHECK(radio_am_step_833(118000000, -1) == 117990000);
+	CHECK(radio_am_step_833(118025000, 1) == 118030000 && radio_am_step_833(118025000, -1) == 118015000);
+	CHECK(radio_am_step_833(118020000, 1) == 118030000 && radio_am_step_833(118020000, -1) == 118015000);
 	CHECK(radio_am_step_833(118005000, 1) == 118010000);
 	CHECK(radio_am_step_833(118010000, 1) == 118015000);
 	CHECK(radio_am_step_833(118015000, 1) == 118030000);	// past the x.x20 that names nothing
@@ -350,12 +353,17 @@ static void test_helpers(void)
 	CHECK(radio_am_step_833(118005500, 1) == 118010000);	// off the grid: the nearest in dir
 	CHECK(radio_am_step_833(118005500, -1) == 118005000);
 	CHECK(radio_am_step_833(146000000, 1) == 146008333);	// outside the band: the grid frequency
-	// Many 8.33 steps don't drift: 30 up from 118.000 lands on 118.255, the channel at 118.250
+	// Many 8.33 steps don't drift: 30 up from 118.000 are the 30 channels from 118.000, the last 118.240 at 118.241667
 	uint32_t hz = 118000000;
 	for (int i = 0; i < 30; i++) {
 		hz = radio_am_step_833(hz, 1);
 	}
-	CHECK(hz == 118255000 && radio_am_tune_hz(hz) == 118250000);
+	CHECK(hz == 118240000 && radio_am_tune_hz(hz) == 118241667);
+	// and 29 down come back to 118.005, the first of them
+	for (int i = 0; i < 29; i++) {
+		hz = radio_am_step_833(hz, -1);
+	}
+	CHECK(hz == 118005000);
 
 	// Broadcast: the receiver's range, FM channels only, TX refused there, its grid, the squelch scale and volume
 	CHECK(radio_bcast_capable());
@@ -522,8 +530,17 @@ static void test_vfo_steps(void)
 	CHECK(sm.view.vfo_step_hz == RADIO_AM_STEP_833);
 	req(RREQ_VFO_STEP, 1);
 	run(30);
+	// From a 25 kHz name the first step is the same channel's 8.33 kHz name
+	CHECK(sm.view.ch.rx_hz == 118005000 && hw.rx_hz == 118000000 && sm.view.am);
+	req(RREQ_VFO_STEP, 1);
+	run(30);
 	// The VFO holds the channel's name, the receiver its frequency
 	CHECK(sm.view.ch.rx_hz == 118010000 && hw.rx_hz == 118008333 && sm.view.am);
+	req(RREQ_VFO_STEP, -1);
+	run(30);
+	CHECK(sm.view.ch.rx_hz == 118005000 && hw.rx_hz == 118000000);
+	req(RREQ_VFO_STEP, 1);
+	run(30);
 	req(RREQ_VFO_STEP, 2);
 	run(30);
 	CHECK(sm.view.ch.rx_hz == 118030000 && hw.rx_hz == 118025000);
