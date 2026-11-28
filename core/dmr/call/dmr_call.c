@@ -833,7 +833,7 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 #endif
 		}
 		// Only to a call whose LC says it is encrypted: a stray PI header must not send a clear call through the hook
-		if (s.pi_pending && (l.svc & DMR_SVC_PRIVACY) != 0 && !elapsed(now, s.pi_pending_ms, true, fade_ms())) {
+		if (s.pi_pending && (l.svc & DMR_SVC_PRIVACY) != 0 && !elapsed(now, s.pi_pending_ms, true, DMR_CALL_GAP_MS)) {
 			c->pi_header = true;	// heard just before the call was acquired
 			c->pi_alg = s.pi_pending_alg;
 			c->pi_key = s.pi_pending_key;
@@ -1147,7 +1147,7 @@ static void rx_late_entry(const dmr_burst_t *b, bool lc_ok, uint32_t now, uint32
 	bool held = false;
 	bool next = s.le_active && i == (s.le_last_index + 1) % 6;
 
-	if (!s.le_active || elapsed(now, s.le_last_ms, true, fade_ms())) {
+	if (!s.le_active || elapsed(now, s.le_last_ms, true, DMR_CALL_GAP_MS)) {
 		le_reset();
 		next = false;
 		s.le_active = true;
@@ -1188,7 +1188,7 @@ static void rx_late_entry(const dmr_burst_t *b, bool lc_ok, uint32_t now, uint32
 	// The call a terminator just ended: its last voice bursts reported after the terminator (the modem's reports come
 	// in batches) are not a new call. HIL 2026-10-10: one bench call counted as two or three, the extra ones without
 	// voice of their own
-	if (s.term_seen && !elapsed(now, s.term_ms, true, fade_ms()) && memcmp(lc, s.term_lc, DMR_LC_BYTES) == 0) {
+	if (s.term_seen && !elapsed(now, s.term_ms, true, DMR_CALL_GAP_MS) && memcmp(lc, s.term_lc, DMR_LC_BYTES) == 0) {
 		stats.rx_term_dropped++;
 		return;
 	}
@@ -2741,7 +2741,7 @@ void dmr_call_reply_cancel(void)
 // Data or CSBK bursts heard lately on our slot: RX in the view, though no call is running (they don't set s.rx)
 static bool data_receiving(uint32_t now)
 {
-	return !elapsed(now, s.last_data_ms, s.data_seen, fade_ms());
+	return !elapsed(now, s.last_data_ms, s.data_seen, DMR_CALL_GAP_MS);
 }
 
 static void view_update(uint32_t now)
@@ -2866,7 +2866,7 @@ void dmr_call_poll(uint32_t now_ms)
 		if (s.running && s.modem->rx_call_ended)
 			s.modem->rx_call_ended();
 	}
-	if (s.le_active && elapsed(now_ms, s.le_last_ms, true, fade_ms()))
+	if (s.le_active && elapsed(now_ms, s.le_last_ms, true, DMR_CALL_GAP_MS))
 		le_reset();
 
 	if (s.ptt != s.ptt_seen) {

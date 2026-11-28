@@ -51,6 +51,11 @@ typedef enum {
 	DMR_BURST_EMPTY = 0x1F,
 } dmr_burst_kind_t;
 
+// A voice call is held this long with no burst heard on its slot (33 slots): the stack keeps the call and a modem with
+// a timer of its own keeps the call's slot timing and voice access, so the voice after a dropout on a weak signal plays
+// at once instead of waiting a superframe or two for a late entry. A terminator still ends a call at once
+#define DMR_VOICE_HOLD_MS	990
+
 #define DMR_VOICE_BYTES		27	// three 72-bit AMBE+2 frames
 #define DMR_PAYLOAD_MAX		27
 
