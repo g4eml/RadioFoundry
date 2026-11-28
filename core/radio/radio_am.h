@@ -29,10 +29,11 @@ bool radio_am_capable(void);
 bool radio_am_channel(const channel_t *ch);
 // Transmitting on hz is refused because it is in the air band of a radio that receives AM there
 bool radio_am_tx_refused(uint32_t hz);
-// One 8.33 kHz VFO step from hz in dir: to the next 8.33 kHz channel in dir (the exact 25/3 kHz grid); in the air
-// band it lands on that channel's name (118.005, 118.010, 118.015, 118.030), elsewhere on the grid frequency rounded
-// to the Hz. A name is read as its channel first, and a frequency off the grid steps to the nearest channel in dir.
-// Other steps are plain additions in the radio core, so 25 kHz takes 118.010 to 118.035
+// One 8.33 kHz VFO step from hz in dir. In the air band a name (whole 5 kHz) steps to the next 8.33 kHz name in dir
+// (118.005, 118.010, 118.015, 118.030); a 25 kHz name starts between two, so 118.000 goes up to 118.005. A frequency
+// typed finer steps to the nearest channel in dir on the exact 25/3 kHz grid and lands on its name; outside the air
+// band, on the grid frequency rounded to the Hz. Other steps are plain additions in the radio core, so 25 kHz takes
+// 118.010 to 118.035
 uint32_t radio_am_step_833(uint32_t hz, int dir);
 
 // Air band channel names (docs/spec/airband-and-broadcast.md 3.4). With 8.33 kHz spacing a channel is known by a name
