@@ -54,6 +54,7 @@ static bool cb_speaker;
 // had it on. The first block sends cb_speaker whatever it was, or the route (and the board's amplifier) stays on
 static bool cb_speaker_unsent;
 static uint8_t cb_bad_run;
+static uint8_t cb_underrun_debt;	// underrun blocks since the last good frame: the lost frames they stood for
 static uint32_t cb_call_frames;		// frames played in this call (rx_underrun_at)
 static uint8_t last_bits[VOCODER_BITS];
 static bool have_last;
@@ -118,6 +119,11 @@ static void rx_push(const uint8_t bits[VOCODER_BITS], uint8_t bad)
 	uint8_t h = rx_head;
 	if ((uint8_t)(h - LOAD(rx_tail)) >= AMBE_VOICE_QUEUE) {
 		stats.rx_overflows++;
+		return;
+	}
+	// A gap's lost frames come in one go with the burst after it, and the audio callback has concealed the gap as
+	// underruns already: they must not fill the queue and push out that burst's voice
+	if (bits == NULL && (uint8_t)(h - LOAD(rx_tail)) >= AMBE_VOICE_QUEUE - AMBE_VOICE_LOST_ROOM) {
 		return;
 	}
 	if ((uint8_t)(h + 1 - LOAD(rx_tail)) > stats.rx_queue_max) {
@@ -337,11 +343,26 @@ static void decode(const uint8_t bits[VOCODER_BITS], int16_t *spk)
 	voc->decode(bits, spk);
 }
 
+// Concealment block n of the fade (0 .. AMBE_VOICE_FADE - 1): the gain falls from (FADE - n) / FADE to
+// (FADE - n - 1) / FADE across the block, so the run ends at 0 without a step
+static void fade_block(int16_t *spk, uint8_t n)
+{
+	int32_t g0 = (int32_t)(AMBE_VOICE_FADE - n) * 32768 / AMBE_VOICE_FADE;
+	int32_t g1 = (int32_t)(AMBE_VOICE_FADE - n - 1) * 32768 / AMBE_VOICE_FADE;
+	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		int32_t g = g0 + (g1 - g0) * i / AUDIO_BLOCK_SAMPLES;
+		spk[i] = (int16_t)(spk[i] * g / 32768);
+	}
+}
+
 static void conceal(int16_t *spk)
 {
-	if (have_last && cb_bad_run < AMBE_VOICE_REPEAT && voc_ok()) {
+	if (have_last && cb_bad_run < AMBE_VOICE_REPEAT + AMBE_VOICE_FADE && voc_ok()) {
 		stats.rx_concealed++;
 		decode(last_bits, spk);
+		if (cb_bad_run >= AMBE_VOICE_REPEAT) {
+			fade_block(spk, (uint8_t)(cb_bad_run - AMBE_VOICE_REPEAT));
+		}
 	} else {
 		stats.rx_silence++;
 		memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
@@ -362,6 +383,7 @@ static void rx_block(int16_t *spk)
 		cb_rx_playing = false;
 		cb_rx_primed = false;
 		cb_bad_run = 0;
+		cb_underrun_debt = 0;
 		cb_call_frames = 0;
 		have_last = false;
 		stats.rx_peak = 0;
@@ -373,9 +395,14 @@ static void rx_block(int16_t *spk)
 			}
 		}
 	}
-	// Drop entries of earlier calls
+	// Drop entries of earlier calls, and lost frames whose time underruns have played already (the gap was concealed
+	// as it happened; playing them again would only delay the voice after it)
 	uint8_t t = rx_tail, h = LOAD(rx_head);
-	while (t != h && rxq[t & (AMBE_VOICE_QUEUE - 1)].seq != cb_rx_seq) {
+	while (t != h && (rxq[t & (AMBE_VOICE_QUEUE - 1)].seq != cb_rx_seq ||
+			  (cb_underrun_debt > 0 && rxq[t & (AMBE_VOICE_QUEUE - 1)].bad == 2))) {
+		if (rxq[t & (AMBE_VOICE_QUEUE - 1)].seq == cb_rx_seq) {
+			cb_underrun_debt--;
+		}
 		t++;
 	}
 	STORE(rx_tail, t);
@@ -409,6 +436,9 @@ static void rx_block(int16_t *spk)
 		} else {
 			stats.rx_underruns++;
 			stats.rx_underrun_at = cb_call_frames;
+			if (cb_underrun_debt < 255) {
+				cb_underrun_debt++;
+			}
 			conceal(spk);
 		}
 		return;
@@ -418,6 +448,7 @@ static void rx_block(int16_t *spk)
 		memcpy(last_bits, e->bits, VOCODER_BITS);
 		have_last = true;
 		cb_bad_run = 0;
+		cb_underrun_debt = 0;
 		STORE(rx_tail, (uint8_t)(t + 1));
 		stats.rx_frames++;
 		cb_call_frames++;

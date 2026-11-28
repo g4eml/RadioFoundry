@@ -135,14 +135,23 @@ static void testRx(void)
 	block();
 	CHECK(spkIs(bits[2]), "frame 2 (with a corrected bit error)");
 
-	// Underrun: repeat the last good frame up to 3 times, then silence
+	// Underrun: repeat the last good frame 3 times at full level, then fading to nothing, then silence
 	block();
 	CHECK(spkIs(bits[2]), "underrun 1 repeats");
 	block();
 	block();
 	CHECK(spkIs(bits[2]), "underrun 3 repeats");
+	int16_t prev_marker = 1000;
+	for (int n = 0; n < AMBE_VOICE_FADE; n++) {
+		block();
+		CHECK(spk[159] < prev_marker && spk[159] >= 0, "fade block %d: marker %d after %d", n, spk[159],
+		      prev_marker);
+		CHECK(spk[0] == bits[2][0] || spk[0] == 0, "fade block %d is the last good frame", n);
+		prev_marker = spk[159];
+	}
+	CHECK(prev_marker < 10, "the fade ends near silence: %d", prev_marker);
 	block();
-	CHECK(spkSilent(), "underrun 4 silent");
+	CHECK(spkSilent(), "after the fade: silent");
 
 	// A frame with 4 errors in C0 and a lost frame are concealed
 	makeFrame(3, bits[3], frame);
@@ -169,7 +178,8 @@ static void testRx(void)
 	ambeVoiceGetStats(&st);
 	CHECK(st.rx_underrun_at == 3, "underruns after the call's 3rd frame: %u", st.rx_underrun_at);
 	CHECK(st.rx_peak == 1000, "decoded peak: the fake decoder's frame marker: %u", st.rx_peak);
-	CHECK(st.rx_bad == 1 && st.rx_lost == 1 && st.rx_frames == 5 && st.rx_bit_errors == 1 && st.rx_underruns == 4,
+	CHECK(st.rx_bad == 1 && st.rx_lost == 1 && st.rx_frames == 5 && st.rx_bit_errors == 1 &&
+	      st.rx_underruns == AMBE_VOICE_REPEAT + AMBE_VOICE_FADE + 1,
 	      "stats bad %u lost %u frames %u biterr %u underruns %u", st.rx_bad, st.rx_lost, st.rx_frames,
 	      st.rx_bit_errors, st.rx_underruns);
 	// Frames 0-2 fill a burst, frame 3 starts the next: the bad frame 4 is a burst's second
@@ -195,6 +205,70 @@ static void testRx(void)
 	CHECK(resets == r0 + 1 && spkIs(bits[7]), "short call plays once ended, with a reset");
 	block();
 	CHECK(!speaker_on, "and ends");
+}
+
+// A gap, then the burst after it: the call stack reports the gap's frames lost with that burst, all at once. The audio
+// callback concealed the gap as underruns while it went on, so those lost frames are not played again (they would
+// delay the voice), and however many there are they never push the burst's own frames out of the queue
+static void testRxGap(void)
+{
+	const dmr_voice_sink_t *s = ambeVoiceSink();
+	uint8_t bits[8][49], frame[9];
+	ambe_voice_stats_t st;
+
+	s->begin(NULL, s->ctx);
+	for (int n = 0; n < 3; n++) {
+		makeFrame(n, bits[n], frame);
+		s->frame(frame, s->ctx);
+	}
+	block();
+	block();
+	block();
+	CHECK(spkIs(bits[2]) && speaker_on, "gap: the call plays");
+	ambeVoiceResetStats();
+
+	// Two bursts missing, concealed as they go by
+	for (int n = 0; n < 6; n++)
+		block();
+	for (int n = 0; n < 6; n++)
+		s->lost(s->ctx);
+	for (int n = 3; n < 6; n++) {
+		makeFrame(n, bits[n], frame);
+		s->frame(frame, s->ctx);
+	}
+	block();
+	CHECK(spkIs(bits[3]), "the burst after the gap plays at once");
+	block();
+	block();
+	CHECK(spkIs(bits[5]), "and the rest of it");
+	ambeVoiceGetStats(&st);
+	CHECK(st.rx_overflows == 0 && st.rx_lost == 6 && st.rx_underruns == 6, "gap: overflows %u lost %u underruns %u",
+	      st.rx_overflows, st.rx_lost, st.rx_underruns);
+
+	// Lost frames with no underrun before them (the bursts came in a batch): concealed, and the burst's frames all
+	// still queued behind them
+	ambeVoiceResetStats();
+	for (int n = 0; n < 6; n++)
+		s->lost(s->ctx);
+	makeFrame(6, bits[6], frame);
+	s->frame(frame, s->ctx);
+	makeFrame(7, bits[7], frame);
+	s->frame(frame, s->ctx);
+	s->frame(frame, s->ctx);
+	ambeVoiceGetStats(&st);
+	CHECK(st.rx_overflows == 0, "lost frames leave room for the burst: overflows %u", st.rx_overflows);
+	int played = 0;
+	for (int n = 0; n < 8 && !spkIs(bits[6]); n++) {
+		block();
+		played++;
+	}
+	CHECK(spkIs(bits[6]) && played == AMBE_VOICE_QUEUE - AMBE_VOICE_LOST_ROOM + 1,
+	      "the burst plays after the lost frames queued (%d blocks)", played);
+	s->end(s->ctx);
+	block();
+	block();
+	block();
+	CHECK(!speaker_on, "gap: the call ends");
 }
 
 static void testTx(void)
@@ -820,6 +894,7 @@ int main(void)
 	ambeVoiceInit(&audio, &vocoder);
 	testRouteTakeover();
 	testRx();
+	testRxGap();
 	testTx();
 	testSimplex();
 	testMicStats();
