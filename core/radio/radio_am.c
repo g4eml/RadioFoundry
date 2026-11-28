@@ -42,7 +42,19 @@ uint32_t radio_am_tune_hz(uint32_t hz)
 
 uint32_t radio_am_step_833(uint32_t hz, int dir)
 {
-	// From the channel a name stands for, the next grid point beyond it in dir. A codeplug keeps 10 Hz units
+	// A name (whole 5 kHz in the air band) steps through the 8.33 kHz names in order, those ending in 5, 10 and 15 kHz
+	// of each 25 kHz block: 118.000 goes up to 118.005, though both name the channel at 118.000. A 25 kHz name (x.x00,
+	// x.x25) or one that is no channel (x.x20) starts between two of them
+	if (radio_am_band(hz) && hz % 5000u == 0) {
+		uint32_t khz = hz / 1000u;
+		for (int i = 0; i < (dir < 0 ? -dir : dir); i++) {
+			do {
+				khz = dir < 0 ? khz - 5u : khz + 5u;
+			} while (khz % 25u == 0 || khz % 25u == 20u);
+		}
+		return khz * 1000u;
+	}
+	// From the channel a frequency stands for, the next grid point beyond it in dir. A codeplug keeps 10 Hz units
 	// (118.00833), so within 10 Hz of a grid point is on it
 	int64_t f = radio_am_tune_hz(hz);
 	int64_t n = f * 3 / 25000;	// grid_hz(n) <= f
