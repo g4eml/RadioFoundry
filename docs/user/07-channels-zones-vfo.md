@@ -513,7 +513,8 @@ keeps it, shows it and saves it in the codeplug as typed, and tunes the channel 
 
 The pattern repeats every 25 kHz: 118.025, .030, .035 and .040 are channels, 118.045 is not. Type one more digit
 (118.0055) and the radio takes the frequency as typed. With the 8.33 kHz step, the knob and **Up** / **Down** go
-from name to name (118.005, 118.010, 118.015, 118.030). In the Codeplug Editor type the name too; the Problems list
+from name to name, the 25 kHz names included (118.000, 118.005, 118.010, 118.015, 118.025): 118.000 and 118.005 are
+the same channel, and each is a step. In the Codeplug Editor type the name too; the Problems list
 warns about an air band frequency in whole kHz that names no channel.
 
 ## Channels the radio can't use
