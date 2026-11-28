@@ -13,6 +13,9 @@ static int failures;
 
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
+// A voice call's slot timing and voice access are held this long without a voice burst (the driver's VOICE_LOST_TICKS)
+#define HOLD_TICKS	(DMR_VOICE_HOLD_MS * 1000u / 30000u)
+
 static uint32_t regs[0x600 / 4];
 static uint8_t buf[0xA00];
 static hrc7000_t dev;
@@ -248,13 +251,17 @@ static void test_rx(void)
 	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);
 	hrc7000_dmr_rx_lock_slot(&eng, 0);
 
-	// Voice lost after about 390 ms without voice on the call's slot
+	// Voice lost after the hold without voice on the call's slot
 	deframe(rti(2, 0, 3, 0, 1, 0));
 	count_kind(DMR_EV_BURST_RX, NULL);
-	for (int i = 0; i < 15; i++) {
+	int lost = 0, lost_held = 0;
+	for (unsigned i = 0; i < HOLD_TICKS + 2; i++) {
 		tick(false);
+		lost += count_kind(DMR_EV_VOICE_LOST, NULL);	// as the task takes them: the queue holds 32
+		if (i + 1 < HOLD_TICKS)
+			lost_held = lost;
 	}
-	CHECK(count_kind(DMR_EV_VOICE_LOST, NULL) == 1);
+	CHECK(lost_held == 0 && lost == 1);
 	// RC / no type bursts are counted and dropped; TX vector ticks are ignored while receiving
 	deframe((rti(0, 0, 3, 0, 0, 0) & ~3u) | 1u);
 	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_unusable >= 1);
@@ -330,7 +337,7 @@ static void test_rx_sfr_both_copies(void)
 	tick(false);
 	CHECK(REG(C7_LAYER2_TXRX_CTRL) == 0x40);	// chip slot 0, the talker's copy over
 	// And with nothing more, the repeat's slot loses it too after the voice-lost time
-	for (int i = 0; i < 16; i++) {
+	for (unsigned i = 0; i < HOLD_TICKS + 3; i++) {
 		REG(C7_LAYER2_STATUS) = (uint32_t)(i & 1) << 30;
 		tick(false);
 	}
@@ -348,13 +355,14 @@ static void test_rx_resync(void)
 	hrc7000_dmr_run(&eng);
 	uint32_t rs = eng.st.rx_restarts;
 
-	// A call: no restart while bursts come in, one about 390 ms after the last
+	// A voice call: no restart while bursts come in, one once the hold after the last has run out
 	for (int i = 0; i < 40; i++) {
 		tick(false);
 		deframe(rti((uint8_t)(i % 6 + 1), 0, 2, 0, 0, 0));
+		count_kind(0xFF, NULL);	// as the task takes them: a full event queue drops the burst
 	}
 	CHECK(eng.st.rx_restarts == rs);
-	for (int i = 0; i < 13; i++) {
+	for (unsigned i = 0; i < HOLD_TICKS; i++) {
 		tick(false);
 	}
 	CHECK(eng.st.rx_restarts == rs && eng.st.rx_lost == 0);
@@ -384,7 +392,7 @@ static void test_rx_resync(void)
 
 	// A restart after a transmission starts the count again (no restart at the first tick after it)
 	count_kind(0xFF, NULL);
-	for (int i = 0; i < 14; i++) {
+	for (unsigned i = 0; i < HOLD_TICKS + 1; i++) {
 		tick(false);
 	}
 	CHECK(eng.st.rx_lost == 2);
@@ -773,7 +781,10 @@ static void test_resync_voice_lost(void)
 	deframe(rti(1, 0, 1, 3, 0, 0));	// voice A, TS2 sync, chip slot 0
 	count_kind(0xFF, NULL);
 	CHECK(eng.voice_chip_slot == 0);
-	now += 391000u;
+	now += DMR_VOICE_HOLD_MS * 1000u;
+	hrc7000_dmr_poll(&eng);
+	CHECK(eng.st.rx_lost == 0 && eng.voice_chip_slot == 0);	// held through a dropout
+	now += 1000u;
 	hrc7000_dmr_poll(&eng);
 	CHECK(eng.st.rx_lost == 1 && eng.voice_chip_slot < 0);
 	CHECK(count_kind(DMR_EV_VOICE_LOST, NULL) == 1);
@@ -789,7 +800,7 @@ static void test_resync_without_ticks(void)
 	hrc7000_dmr_run(&eng);
 	deframe(rti(1, 0, 1, 0, 0, 0));
 	uint32_t rs = eng.st.rx_restarts;
-	now += 390000u;
+	now += DMR_VOICE_HOLD_MS * 1000u;
 	hrc7000_dmr_poll(&eng);
 	CHECK(eng.st.rx_restarts == rs);
 	now++;
@@ -1862,7 +1873,7 @@ static void test_rx_late_entry_slots(void)
 	CHECK(voice_lc(0) == 0);
 	late_report(0, 0xA0, false);
 	uint32_t restarts = eng.st.rx_restarts;
-	for (int i = 0; i < 15; i++) {
+	for (unsigned i = 0; i < HOLD_TICKS + 2; i++) {
 		tick(false);
 		deframe(rti(0, DMR_BURST_IDLE, 3, 0, 1, 0));
 	}

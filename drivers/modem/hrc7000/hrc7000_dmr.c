@@ -57,7 +57,6 @@
 #define HRC7000_RX_NEXT_SLOT_XOR	0u
 #endif
 
-#define VOICE_LOST_TICKS	13u	// about 390 ms without a voice burst on the call's slot
 #define LOCAL_CC_ANY		(1u << 8)	// cc_opt 1: deframe a burst of any color code
 #define RF_MODE_SYNC_AUTO	(1u << 12)	// adjustsyncmax: dynamic sync threshold; must be 0 with cc_opt 1
 #define BUSY_US			360000u	// polite access: activity in the last 360 ms, unless a call ended with it
@@ -65,6 +64,10 @@
 #define RX_IDLE_TICKS		20u	// slot timing but nothing taken for 600 ms: the timing is stale
 #define POST_TX_HOLD_TICKS	5u	// after a direct transmission: an answer is awaited on our slot timing for 150 ms
 #define SLOT_US			30000u
+// A voice call faded (no voice burst on its slot for DMR_VOICE_HOLD_MS): voice access off, VOICE_LOST. The receiver
+// keeps the call's slot timing as long (rx_resync): restarted after RX_LOST_TICKS, with voice access off, the call's
+// voice came back only by a late entry, a superframe or two of silence after every dropout on a weak signal
+#define VOICE_LOST_TICKS	(DMR_VOICE_HOLD_MS * 1000u / SLOT_US)
 #define TC_LOCK			4u	// a repeater's slot numbering: this many BS bursts in a row with TC alternating
 #define TC_LOCK_WAIT_TICKS	33u	// an aligned start through a repeater waits this long for the lock (1 s)
 #define PA_OFF_US		20000u	// the PA goes off at the first tick at least this long after the RF TX interrupt
@@ -332,7 +335,8 @@ static void rx_resync(hrc7000_dmr_t *e)
 		return;
 	}
 	uint32_t quiet = now(e) - (e->rx_any ? e->t_rx : e->t_resync);
-	if (quiet > (e->rx_any ? RX_LOST_TICKS : e->idle_ticks) * SLOT_US) {
+	uint32_t lost = e->voice_slots != 0 ? VOICE_LOST_TICKS : RX_LOST_TICKS;
+	if (quiet > (e->rx_any ? lost : e->idle_ticks) * SLOT_US) {
 		if (e->rx_any) {
 			e->st.rx_lost++;
 		} else {

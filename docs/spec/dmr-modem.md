@@ -171,11 +171,13 @@ This is a behavioral diagram, not a structure to copy. The states and what they 
   with PI set are only played when privacy is configured for that call).
 - **Start of call**: a voice LC header with good CRC, or late entry (2.4). Do not announce the caller from the LC
   until it is known to be this call's (modems may hold the previous call's LC: see 2.4).
-- **During voice**: every burst A-F is handed to the vocoder in order; a missing burst is replaced by silence; the
+- **During voice**: every burst A-F is handed to the vocoder in order; a missing burst is concealed
+  ([dmr-voice.md](dmr-voice.md) 4.1); the
   embedded LC is re-checked each superframe (the talker may change between overs on a repeater without a header).
 - **End of call**: terminator with LC (DMO only: through a repeater, the MS hears its own terminators echoed and
-  must not end its next reception on them; use the timeout), or no valid burst on the slot for about 390 ms (13 slot
-  ticks), or loss of slot timing.
+  must not end its next reception on them; use the timeout), or no valid burst on the slot for `DMR_VOICE_HOLD_MS`
+  (990 ms, 33 slot ticks: a dropout is held, [dmr-voice.md](dmr-voice.md) 4), or loss of slot timing. A driver that
+  times voice itself keeps the call's slot timing and voice access as long.
 - **Data**: CSBK, MBC, data headers and blocks on our slot are passed to the data service. Blocks are taken even with
   a CRC error (the packet CRC-32 decides). Headers and CSBKs with a bad CRC go up flagged too (`crc_ok` false; for a
   voice LC header or terminator `lc_valid` false, and no call state changes): the receivers drop them, unless the

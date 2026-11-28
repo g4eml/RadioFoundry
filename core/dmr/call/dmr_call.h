@@ -40,7 +40,10 @@
 #define DMR_CALL_TX_START_DROP_MS	540	// the same before our first burst: the modem's search for the slot gets two tries
 #define DMR_CALL_TX_HEADERS		3	// voice LC headers before burst A
 #define DMR_CALL_TX_TERMINATORS		1
-#define DMR_CALL_FADE_MS		390	// no voice burst on the call for this long ends it (13 slots)
+#define DMR_CALL_FADE_MS		DMR_VOICE_HOLD_MS	// no burst on the call for this long ends it
+// Shorter windows over bursts, not a call held: a late entry's burst pair, a terminated call's late bursts, a PI
+// header's wait for its call, data shown as received (13 slots)
+#define DMR_CALL_GAP_MS			390
 #define DMR_CALL_RESUME_MS		1500	// the same LC this soon after a call faded is that call, not a new one
 #define DMR_CALL_WAKEUP_ATTEMPTS	3
 #define DMR_CALL_WAKEUP_LISTEN_MS	600	// after each BS_Dwn_Act
@@ -123,7 +126,7 @@ typedef struct {
 	uint8_t reply_window_private_s;	// private calls: 0 = reply_window_s, up to 30
 	uint16_t tot_s;			// TX time-out, 0 = none
 	uint8_t wakeup_attempts;	// BS_Dwn_Act tries, 0 = DMR_CALL_WAKEUP_ATTEMPTS
-	uint16_t fade_ms;		// 0 = DMR_CALL_FADE_MS
+	uint16_t fade_ms;		// a call with no burst this long ends; 0 = DMR_CALL_FADE_MS
 	uint8_t tx_fid;			// voice LC FID (privacy schemes: 0x10)
 	uint8_t tx_svc;			// voice LC service options (privacy bit, emergency, priority)
 	dmr_privacy_fn privacy;		// NULL = none: bursts with PI set are not played
