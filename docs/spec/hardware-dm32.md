@@ -775,7 +775,7 @@ Checked on the radio by hand (2026-10-30): 10 ppm moved the carrier 4400 Hz, as 
 
 | Item | Register | Use |
 |---|---|---|
-| RSSI | 0x67 bits 8:0 | dBm = value / 2 - 160 (FD6818 programming guide; reg 0x2C bits 4:0 hold the external LNA gain the chip takes off) |
+| RSSI | 0x67 bits 8:0 | dBm = value / 2 - 160 (FD6818 programming guide; reg 0x2C bits 4:0 hold the external LNA gain the chip takes off). Read high behind the front end: a signal generator at -120 / -100 / -80 dBm read 16 dB high at 145 MHz, 5 at 435 MHz and 28 at 128 MHz (AM, to -100 dBm), so the board adds -16 / -5 / -28 dB (`rssi_cal`, linear between 128 and 145 MHz). In AM at -80 dBm it still read 15 dB high: the gain loop adds back more than it took off |
 | Noise | 0x65 low byte | Larger = more noise. No signal: 43-63 (UHF 43-51 on most channels, VHF 57-63); strong carrier: 8. The core's squelch levels open below 64 down to 40, so the shared driver adds 25 (`fd6818_noise`), or every level opens on noise. Measured on a DM-1801 Pro. On this radio the raw reading without a signal is 67 at 435 and 145 MHz, and level 1 opened at -115 / -118 dBm, so FM adds 15 (`FM_NOISE_OFFSET`): each level about 10 softer (measured) |
 | Sub-audio mode | 0x51 | b15 on (receive and transmit), b13 DCS inverted, b12 1 = CTCSS / 0 = DCS, b11 24-bit DCS, b6:0 gain. RadioFoundry: 0x9045 CTCSS, 0x8045 DCS, 0xA045 DCS inverted, 0 off |
 | Tone word | 0x07 | b12:0 = Hz × 20.64888 (88.5 Hz → 0x0723, 100.0 Hz → 0x0811); b13 set selects the second (tail) tone word. DCS uses 0x0AD7 (134.4 Hz, the bit rate) |

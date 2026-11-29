@@ -80,6 +80,13 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 #define FM_TX_LIMIT_25K		0x0Fu
 #define FD_REG_NOISE		0x65u
 #define FD_REG_RSSI		0x67u
+// The RSSI correction (fd6818_rssi_cal_db): the chip's formula reads high behind this radio's front end. Signal
+// generator into the antenna socket (2026-11-29), -120 / -100 / -80 dBm: 145 MHz read +17 / +16 / +16, 435 MHz
+// +7 / +5 / +5, 128 MHz (AM) +29 / +27 / +42. The -80 dBm AM point is left out: there the gain loop's correction adds
+// too much back, a fault of the loop, not the front end. One radio, older or newer RF section not recorded
+static const fd6818_rssi_cal_t rssi_cal[] = {
+	{ 128, -28 }, { 145, -16 }, { 435, -5 },
+};
 // FM squelch: this radio's noise reading sits higher than the other FD6818 board's (no signal 92 with the shared
 // offset, both bands), so the shared offset put level 1 at about -115 dBm (UHF) / -118 dBm (VHF) on a signal still
 // fully readable at -125 dBm. 10 less moves every level about 10 noise units softer (measured, 435 / 145 MHz)
@@ -758,7 +765,8 @@ static void status(radio_status_t *st)
 	uint16_t r65 = fd6818_read(&fd, FD_REG_NOISE);
 	last_rssi_raw = fd6818_rssi_raw(r67);
 	last_noise_raw = r65 & 0xFFu;
-	st->rssi_dbm = fd6818_rssi_dbm(r67);
+	st->rssi_dbm = (int16_t)(fd6818_rssi_dbm(r67) + fd6818_rssi_cal_db(rssi_cal, sizeof(rssi_cal) / sizeof(rssi_cal[0]),
+									    rx_hz));
 	st->noise = fd6818_noise_plus(r65, FM_NOISE_OFFSET);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
 #if CONFIG_AM_RX
 	if (fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise)) {	// AM: its own level and squelch value
