@@ -448,7 +448,7 @@ bool fd6818_am_status(fd6818_t *dev, uint16_t r65, uint16_t r67, int16_t *rssi_d
 		return false;
 	}
 	// The reading and the gain it was taken at, before the loop's step changes the gain
-	*rssi_dbm = (int16_t)(*rssi_dbm + fd6818_agc_atten_db(&dev->agc));
+	*rssi_dbm = (int16_t)(*rssi_dbm + fd6818_agc_rssi_db(&dev->agc));
 	*noise = fd6818_am_noise(r65, dev->am_noise_off);
 	// For diagnostics: the chip's gain control should stay at the index fd6818_am_agc_cfg fixed it at
 	dev->am_r7e_seen = fd6818_read(dev, FD6818_REG_AGC_CFG);
@@ -525,6 +525,27 @@ uint16_t fd6818_agc_word(const fd6818_agc_t *a)
 uint8_t fd6818_agc_atten_db(const fd6818_agc_t *a)
 {
 	return (uint8_t)-agc_table[a->idx].db;
+}
+
+// The table's dB steer the loop. Against a signal generator (DM-32UV, 128 MHz, 2026-11-29) the gain they take off
+// matched the table to about 15 dB off and read 14-16 dB short of it from about 51 dB off to the bottom (-80 to
+// -40 dBm in): the table overstates the cut by 15 dB somewhere between those entries. Which entry isn't known, so the
+// excess ramps in across them
+#define AGC_RSSI_FROM	15	// dB off: still as the table says
+#define AGC_RSSI_TO	51	// dB off: the whole excess from here down
+#define AGC_RSSI_EXCESS	15
+
+uint8_t fd6818_agc_rssi_db(const fd6818_agc_t *a)
+{
+	int32_t db = fd6818_agc_atten_db(a);
+	if (db >= AGC_RSSI_TO) {
+		return (uint8_t)(db - AGC_RSSI_EXCESS);
+	}
+	if (db > AGC_RSSI_FROM) {
+		const int32_t span = AGC_RSSI_TO - AGC_RSSI_FROM;
+		db -= (AGC_RSSI_EXCESS * (db - AGC_RSSI_FROM) + span / 2) / span;
+	}
+	return (uint8_t)db;
 }
 #endif	// CONFIG_AM_RX
 
