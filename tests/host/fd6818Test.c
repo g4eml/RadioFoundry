@@ -347,21 +347,22 @@ static void test_am(void)
 	// Outside AM, "off" writes nothing
 	fd6818_set_am(&dev, false);
 	CHECK(chip.n == 0);
-	// On: the AM output, full gain, 0x4A's AM word (hardware-dm32.md 8.7). 0x4A isn't in the default tables: its value
-	// before AM is read from the chip
+	// On: the AM output, full gain, 0x4A's AM word (hardware-dm32.md 8.7), the chip's gain control fixed at 0x13. 0x4A
+	// isn't in the default tables: its value before AM is read from the chip
 	chip.regs[FD6818_REG_AM_4A] = 0x1234;
 	fd6818_set_am(&dev, true);
-	CHECK(chip.n == 4);
+	CHECK(chip.n == 5);
 	CHECK(chip.log[0].reg == FD6818_REG_AF && chip.log[0].val == 0x6740);
 	CHECK(chip.log[1].reg == FD6818_REG_GAIN && chip.log[1].val == 0x03FF);
 	CHECK(chip.log[2].reg == FD6818_REG_AM_4A && chip.log[2].val == 0x5450);
 	// The AFC on in AM, as before the FM table turned it off (issue #701)
 	CHECK(chip.log[3].reg == FD6818_REG_AFC && chip.log[3].val == 0x4682);
+	CHECK(chip.log[4].reg == FD6818_REG_AGC_CFG && chip.log[4].val == 0xB02E);
 	CHECK((FD6818_AF_AM & 0x0F00u) == 0x0700u && (FD6818_AF_FM & 0x0F00u) == 0x0100u);
 	CHECK(FD6818_BW_AM == 0x0048u);
 	// Again (a new AM channel): the same writes, 0x4A's saved value kept
 	fd6818_set_am(&dev, true);
-	CHECK(chip.n == 8 && chip.log[6].val == 0x5450);
+	CHECK(chip.n == 10 && chip.log[7].val == 0x5450);
 	// Off: FM's AF word, the FM table's 0x13, 0x4A as it was
 	fd6818_set_am(&dev, false);
 	int i = find_last(FD6818_REG_GAIN);
@@ -403,6 +404,25 @@ static void test_am(void)
 	CHECK(rssi == -60 && noise == 87);
 	fd6818_set_am(&dev, false);
 
+	// 0x7E (hardware-dm32.md 8.7): AM fixes the chip's own gain control at index 3 (0x13, the loop's) from FM's word,
+	// 0x302E in the default tables (moving), and puts FM's word back after. A reading with it elsewhere is counted
+	chip.n = 0;
+	fd6818_set_am(&dev, true);
+	CHECK(dev.am_r7e == 0x302E && dev.am_r7e_off == 0);
+	i = find_last(FD6818_REG_AGC_CFG);
+	CHECK(i >= 0 && chip.log[i].val == 0xB02E);
+	CHECK(fd6818_am_agc_cfg(0x22A2) == 0xB2A2);
+	chip.regs[FD6818_REG_AGC_CFG] = 0xB7EE;	// read back with live bits, still at 3
+	CHECK(fd6818_am_status(&dev, 46, 140, &rssi, &noise));
+	CHECK(dev.am_r7e_seen == 0xB7EE && dev.am_r7e_off == 0);
+	chip.regs[FD6818_REG_AGC_CFG] = 0x22EE;	// moved to 2
+	CHECK(fd6818_am_status(&dev, 46, 140, &rssi, &noise));
+	CHECK(dev.am_r7e_off == 1);
+	chip.n = 0;
+	fd6818_set_am(&dev, false);
+	i = find_last(FD6818_REG_AGC_CFG);
+	CHECK(i >= 0 && chip.log[i].val == 0x302E);
+
 	// A variant whose tables set 0x13 and 0x4A (the DM-1801 Pro's init: 0x03DF, 0x5430) gets those back, no read
 	reset_chip();
 	fd6818_attach_variant(&dev, bus(), &fd6818_variant_b);
@@ -429,16 +449,17 @@ static void test_am_setup_b(void)
 	fd6818_attach_variant(&dev, bus(), &fd6818_variant_b_dmr_b2f8);
 	fd6818_set_bandwidth(&dev, FD6818_BW_AM);
 	fd6818_set_am(&dev, true);
-	CHECK(chip.n == 4);
+	CHECK(chip.n == 5);
 	CHECK(chip.log[0].reg == FD6818_REG_BANDWIDTH && chip.log[0].val == 0x0048);
 	CHECK(chip.log[1].reg == FD6818_REG_AF && chip.log[1].val == 0x6740);
 	CHECK(chip.log[2].reg == FD6818_REG_AM_4A && chip.log[2].val == 0x5450);
 	CHECK(chip.log[3].reg == FD6818_REG_GAIN && chip.log[3].val == 0x03FF);
+	CHECK(chip.log[4].reg == FD6818_REG_AGC_CFG);	// ours: the chip's gain control fixed at 0x13
 	CHECK(find_last(FD6818_REG_VOLUME) < 0);
 	CHECK(fd6818_agc_word(&dev.agc) == 0x03FF);	// the gain loop starts where the entry left 0x13
 	chip.n = 0;
 	fd6818_set_am(&dev, false);
-	CHECK(chip.n == 3);
+	CHECK(chip.n == 4);
 	int i = find_last(FD6818_REG_GAIN);
 	CHECK(i >= 0 && chip.log[i].val == 0x03DF);
 	i = find_last(FD6818_REG_AM_4A);
