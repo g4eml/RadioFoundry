@@ -78,6 +78,9 @@ typedef struct {
 	uint8_t am_noise_off;	// fd6818_am_noise's offset, from the variant's 0x4F
 	uint16_t r13, r4a;	// 0x13 and 0x4A as they were before AM, written back when AM ends
 	fd6818_agc_t agc;
+	uint16_t am_r7e;	// 0x7E as FM has it, written back when AM ends
+	uint16_t am_r7e_seen;	// 0x7E at the last status reading in AM (diagnostics)
+	uint16_t am_r7e_off;	// readings in AM with the chip's gain control off index 3 (diagnostics)
 #endif
 } fd6818_t;
 
@@ -97,6 +100,18 @@ typedef struct {
 #define FD6818_REG_BANDWIDTH	0x43
 #define FD6818_REG_AF		0x47	// AF output: 0x6042 = muted in FM, FD6818_AF_FM / FD6818_AF_AM below
 #define FD6818_REG_VOLUME	0x48
+#define FD6818_REG_AGC_CFG	0x7E	// the chip's own gain control (and DC filters, bits 7:3); AM fixes it (below)
+// 0x7E's gain control (unverified, hardware-dm32.md 8.7): bit 15 fixes it at the index in bits 14:12, and with bit 15
+// clear the chip moves it itself (a read shows where it is), picking the gain from 0x10 + index. The stock tables:
+// FM 0x302E (moving), DMR 0xB03F (fixed at 3). AM fixes it at 3, so the gain loop's 0x13 is the gain in use: moving,
+// a sudden strong signal took it to 2 (0x12) and the loop, cutting 0x13 to no effect, stuck at the bottom
+#define FD6818_AGC_CFG_FIX	0x8000u
+#define FD6818_AGC_CFG_IDX	0x7000u
+#define FD6818_AGC_IDX_GAIN	3u	// the index that takes its gain from 0x13
+static inline uint16_t fd6818_am_agc_cfg(uint16_t fm_r7e)
+{
+	return (uint16_t)((fm_r7e & ~FD6818_AGC_CFG_IDX) | FD6818_AGC_CFG_FIX | (FD6818_AGC_IDX_GAIN << 12));
+}
 #define FD6818_REG_AM_4A	0x4A	// FD6818_AM_4A in AM, else the variant's init word (if any); meaning not known
 #define FD6818_REG_SQ_NOISE	0x4F	// squelch noise thresholds: noise_sq_th_out 14:8, noise_sq_th_in 6:0 (guide, squelch)
 #define FD6818_REG_TX_AUDIO	0x50	// TX audio: b15 mute, b9:0 the limit (fd6818_tx_audio)
@@ -218,13 +233,15 @@ void fd6818_set_rx_tone(fd6818_t *dev, fd6818_tone_t type, uint16_t value);
 bool fd6818_rx_tone_ok(fd6818_t *dev, fd6818_tone_t type);
 #if CONFIG_AM_RX
 // The air band AM set-up (true) or back to FM (false), the radio's own sequence (hardware-dm32.md 8.7). On: 0x47 to
-// the AM output, 0x13 to full gain, 0x4A to its AM word and the gain loop reset. The caller tunes as for FM receive
+// the AM output, 0x13 to full gain, 0x4A to its AM word, 0x7E's gain control fixed at 0x13 (fd6818_am_agc_cfg, ours)
+// and the gain loop reset. The caller tunes as for FM receive
 // with FD6818_BW_AM in 0x43, calls this on every FM-mode tune (am false outside the air band), and fd6818_am_status on
-// each status reading. Off (from AM): 0x47 to the FM word, 0x13 and 0x4A to what they were before AM; outside AM it
+// each status reading. Off (from AM): 0x47 to the FM word, 0x13, 0x4A and 0x7E to what they were before AM; outside AM it
 // writes nothing. fd6818_set_mode ends AM first
 void fd6818_set_am(fd6818_t *dev, bool am);
 // In AM, one status reading (0x65, 0x67): rssi_dbm gets the gain the loop took off added back, noise the AM squelch
-// value (fd6818_am_noise), and the gain loop takes its step (writing 0x13 when the gain changes). Outside AM it changes
+// value (fd6818_am_noise), and the gain loop takes its step (writing 0x13 when the gain changes). It reads 0x7E back
+// for diagnostics (am_r7e_seen, am_r7e_off). Outside AM it changes
 // nothing and returns false
 bool fd6818_am_status(fd6818_t *dev, uint16_t r65, uint16_t r67, int16_t *rssi_dbm, uint8_t *noise);
 #endif

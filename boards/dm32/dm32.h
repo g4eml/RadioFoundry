@@ -58,6 +58,12 @@ typedef struct {
 	uint16_t fm_noise;		// HR_C7000 FM_SQL
 	uint32_t fd_writes;
 	char rf_setup;			// the RF section (hardware-dm32.md 8.10): A classic, B newer, - neither locked
+	// The AM gain loop (CONFIG_AM_RX; fd6818_agc_step): AM on, its table index (41 = full gain), the gain it takes off
+	// and the 0x13 word it wants; 0x67 in full, 0x13 and 0x7E as read back at the last status poll in AM and how many
+	// readings found the chip's gain control off 0x13 (fd6818 am_r7e_off)
+	bool am;
+	uint8_t agc_idx, agc_db;
+	uint16_t agc_word, am_r67, am_r13, am_r7e, am_r7e_off;
 } dm32_radio_diag_t;
 void dm32_radio_diag(dm32_radio_diag_t *d);
 char dm32_rf_setup(void);	// the RF section start-up found, as rf_setup: no bus traffic

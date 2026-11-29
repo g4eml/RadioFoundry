@@ -152,8 +152,30 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
 		put(&o, "ptt ign ");
 		put_u(&o, dm32_input_ptt_ignored());
 		break;
+	case 10:	// the AM gain loop (hardware-dm32.md 8.7): table index, dB off, 0x67 in full
+	case 11:	// and the 0x13 it wants / reads back, 0x7E read back, readings with the chip's gain control off 0x13
+		dm32_radio_diag(&d);
+		put(&o, "am ");
+		if (!d.am) {
+			put(&o, "off");
+		} else if (i == 10) {
+			put_u(&o, d.agc_idx);
+			put(&o, " -");
+			put_u(&o, d.agc_db);
+			put(&o, " 67 ");
+			put_u(&o, d.am_r67);
+		} else {
+			put_x(&o, d.agc_word, 4);
+			put(&o, "/");
+			put_x(&o, d.am_r13, 4);
+			put(&o, " 7E ");
+			put_x(&o, d.am_r7e, 4);
+			put(&o, " o");
+			put_u(&o, d.am_r7e_off);
+		}
+		break;
 #if CONFIG_DMR
-	case 10: {
+	case 12: {
 		uint32_t b, ov, un;
 		hrc_audio_pcm_stats(&b, &ov, &un);
 		put(&o, "aud ");
@@ -164,7 +186,7 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
 		put_u(&o, un);
 		break;
 	}
-	case 11:
+	case 13:
 		put(&o, "codec ");
 		if (hrc_vocoder_tag() != 0) {
 			put(&o, hrc_vocoder_tag() < 100 ? "0" : "");
@@ -173,7 +195,7 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
 			put(&o, "none");
 		}
 		break;
-	case 12: {	// DMR TX bursts (dmr_rfburst.h): TX-on / TX-off sequences run, RF RX interrupts, what woke the
+	case 14: {	// DMR TX bursts (dmr_rfburst.h): TX-on / TX-off sequences run, RF RX interrupts, what woke the
 			// last TX-off (R RF RX interrupt, T slot tick, A abort, B end of a continuous outbound), ramp downs
 			// started late and the last by how much
 		hrc_rfburst_stats_t t;
@@ -192,7 +214,7 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
 		put_u(&o, t.last_late_us);
 		break;
 	}
-	case 13: {	// The TX-on timing since the key-up, in us: the RF task's wake (largest), the PA up after the RF TX
+	case 15: {	// The TX-on timing since the key-up, in us: the RF task's wake (largest), the PA up after the RF TX
 			// interrupt (smallest..largest), an interrupt off its 60 ms grid (largest / count retimed), how much
 			// earlier the first burst was timed than its interrupt
 		hrc_rfburst_stats_t t;

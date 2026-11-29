@@ -1110,6 +1110,33 @@ debug link once the loop had settled:
 Without the one-entry cuts at 1-9 dB over, the loop settled the same carriers at 148-158 (3-8 dB over the target),
 where #545 reports AM audio distorted.
 
+**Watching the loop.** The diagnostics page's two `am` lines show, in AM, the table index (41 full gain, 0 the bottom),
+the dB taken off and 0x67 in full (9 bits), then the 0x13 word the loop wants / 0x13 as read back and 0x7E as read back,
+from the last status poll; "am off" outside AM. The debug link's `board.am_agc` holds the same values, comma-separated. The
+status poll reads 0x13 and 0x7E back only in AM.
+
+**0x7E in AM.** A 50 % AM signal at -60 dBm applied at once (a calibrated generator, 2026-11-28) changed
+0x7E from 0x37EE to 0x22A2 by itself and left the loop at the bottom of its table (index 0, 0x13 = 0x000 read back) with
+bad audio; at -70 dBm, or ramped up to -40 dBm, 0x7E stayed 0x37EE. Writing 0x7E back each time it changed didn't hold:
+at full gain the next reading moved it again (0x22EE, 0x67 = 237), every poll. Taken (unverified) to be the chip's own
+gain control: bits 14:12 its index, which picks the gain from 0x10 + index (the tables write 0x10-0x14 as a gain set),
+bit 15 fixing it there. FM writes 0x302E (moving) and reads back 0x37EE (live bits); DMR writes 0xB03F (fixed at 3).
+So in AM the driver writes FM's word with bits 15:12 = 1011 (0xB02E with the default tables), fixing it at 3 so the
+loop's 0x13 is the gain in use, and FM's word again when AM ends. The second `am` line ends with the count of readings
+found off index 3 (`o`).
+
+Checked on the radio with the same generator, each level applied at once (2026-11-29): 0x7E read 0xB7EE throughout and
+`o` stayed 0.
+
+| Signal | Index | Gain off | 0x67 | Audio |
+|---|---|---|---|---|
+| -80 dBm | 18 | 52 dB | 137 | good |
+| -60 dBm | 8 | 76 dB | 131 | good |
+| -40 dBm | 0 | 93 dB | 142 | good |
+| -35 dBm | 0 | 93 dB | 149 | distorted |
+
+At about -35 dBm the table runs out (index 0) and 0x67 rises over the target: a level not expected in use, left as is.
+
 ---
 
 ### 8.8 Receiver power saving
