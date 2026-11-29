@@ -73,6 +73,10 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 #define FM_TX_LIMIT_25K		0x0Fu
 #define FD_REG_NOISE		0x65u
 #define FD_REG_RSSI		0x67u
+// FM squelch: this radio's noise reading sits higher than the other FD6818 board's (no signal 92 with the shared
+// offset, both bands), so the shared offset put level 1 at about -115 dBm (UHF) / -118 dBm (VHF) on a signal still
+// fully readable at -125 dBm. 10 less moves every level about 10 noise units softer (measured, 435 / 145 MHz)
+#define FM_NOISE_OFFSET		(FD6818_NOISE_OFFSET - 10u)
 // Two RF sections (hardware-dm32.md 8.10): the newer one's FD6818 doesn't lock on the default set-up and takes set-up B,
 // with these writes on top. Which one the radio has is found at start-up (rf_detect)
 #define RF_PROBE_HZ		145000000u	// in band on both sections
@@ -702,7 +706,7 @@ static void status(radio_status_t *st)
 	last_rssi_raw = fd6818_rssi_raw(r67);
 	last_noise_raw = r65 & 0xFFu;
 	st->rssi_dbm = fd6818_rssi_dbm(r67);
-	st->noise = fd6818_noise(r65);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
+	st->noise = fd6818_noise_plus(r65, FM_NOISE_OFFSET);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
 #if CONFIG_AM_RX
 	if (fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise)) {	// AM: its own level and squelch value
 		// What the chip holds after the loop's step: whether 0x13 took the write
