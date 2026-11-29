@@ -270,6 +270,7 @@ void fd6818_agc_reset(fd6818_agc_t *a);
 bool fd6818_agc_step(fd6818_agc_t *a, uint16_t r67);	// true: the 0x13 word changed
 uint16_t fd6818_agc_word(const fd6818_agc_t *a);	// 0x13
 uint8_t fd6818_agc_atten_db(const fd6818_agc_t *a);	// gain taken off, dB (0 = full gain)
+uint8_t fd6818_agc_rssi_db(const fd6818_agc_t *a);	// gain taken off as the RSSI measured it, dB (fd6818_am_status adds it)
 // The core's squelch value in AM (radio_status_t.noise): the chip's noise indicator, as in FM, with its own offset. The
 // chip's squelch is two thresholds (programming guide, squelch section): RSSI 0x67 over 0x78 and noise_sq (0x65 bits
 // 7:0, 1 dB/step) under noise_sq_th_in (0x4F bits 6:0). In AM the gain loop holds 0x67 near its target with or without

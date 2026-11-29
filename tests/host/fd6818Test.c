@@ -388,10 +388,10 @@ static void test_am(void)
 	CHECK(fd6818_am_status(&dev, 0x4B00u | 46u, 222, &rssi, &noise));
 	CHECK(noise == 63 && rssi == -60);
 	CHECK(chip.n == 1 && chip.log[0].reg == FD6818_REG_GAIN && chip.log[0].val == 0x0BF);
-	// The next reading's RSSI gets the 32 dB the loop took off added back
+	// The next reading's RSSI gets the 32 dB the loop took off added back, less 7 the table overstates there
 	rssi = -92;
 	CHECK(fd6818_am_status(&dev, 70, 150, &rssi, &noise));
-	CHECK(rssi == -60 && noise == 87);
+	CHECK(rssi == -67 && noise == 87);
 	fd6818_set_am(&dev, false);
 
 	// 0x7E (hardware-dm32.md 8.7): AM fixes the chip's own gain control at index 3 (0x13, the loop's) from FM's word,
@@ -458,15 +458,18 @@ static void test_am_agc(void)
 	fd6818_agc_reset(&a);
 	CHECK(fd6818_agc_step(&a, 144));
 	CHECK(fd6818_agc_word(&a) == 0x3DF && fd6818_agc_atten_db(&a) == 2);
+	CHECK(fd6818_agc_rssi_db(&a) == 2);	// a small cut: as the table says
 	CHECK(fd6818_agc_step(&a, 144));
 	CHECK(fd6818_agc_word(&a) == 0x3BF && fd6818_agc_atten_db(&a) == 4);
 	// 0x67 = 222: 40 dB over the target, the gain goes down at once by 32 dB: -32 dB is 0x0BF
 	fd6818_agc_reset(&a);
 	CHECK(fd6818_agc_step(&a, 222));
 	CHECK(fd6818_agc_word(&a) == 0x0BF && fd6818_agc_atten_db(&a) == 32);
+	CHECK(fd6818_agc_rssi_db(&a) == 25);	// 32: 15 x 17 / 36 = 7 of the excess
 	// The reading is averaged with the one before: 222 then 142 is 182, 20 dB over, 12 dB down from -32: -45 dB (0x05E)
 	CHECK(fd6818_agc_step(&a, 142));
 	CHECK(fd6818_agc_word(&a) == 0x05E && fd6818_agc_atten_db(&a) == 45);
+	CHECK(fd6818_agc_rssi_db(&a) == 32);	// 45: 15 x 30 / 36 = 13 of it
 	// At the target: holds
 	for (int k = 0; k < 50; k++) {
 		CHECK(!fd6818_agc_step(&a, 142));
@@ -495,6 +498,7 @@ static void test_am_agc(void)
 		(void)fd6818_agc_step(&a, 511);
 	}
 	CHECK(fd6818_agc_atten_db(&a) == 93 && fd6818_agc_word(&a) == 0x000);
+	CHECK(fd6818_agc_rssi_db(&a) == 78);	// the bottom: the whole 15 dB excess off
 	// The bits above 8:0 aren't part of the reading
 	fd6818_agc_reset(&a);
 	CHECK(!fd6818_agc_step(&a, 0xFE00u | 142u));
