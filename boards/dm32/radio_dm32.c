@@ -120,6 +120,10 @@ static volatile bool tx_uhf;
 static volatile uint16_t tx_drive;	// DAC B value for the transmission
 static pa_keyup_t ku;			// the transmission's DMR key-up, set before the RF task is armed
 static uint16_t last_rssi_raw, last_noise_raw;
+#if CONFIG_AM_RX
+// The AM gain loop at the last status poll in AM (diagnostics): 0x67 in full, 0x13 as read back
+static uint16_t am_r67, am_r13;
+#endif
 static bool pcm_on;		// a beep or DMR voice plays through the codec
 static bool rx_audio;		// the squelch is open (the radio's audio hook)
 static bool asleep;		// the receiver is powered down between listen windows (rx_sleep)
@@ -753,7 +757,11 @@ static void status(radio_status_t *st)
 	st->rssi_dbm = fd6818_rssi_dbm(r67);
 	st->noise = fd6818_noise(r65);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
 #if CONFIG_AM_RX
-	(void)fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise);	// AM: its own level and squelch value
+	if (fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise)) {	// AM: its own level and squelch value
+		// What the chip holds after the loop's step: whether 0x13 took the write
+		am_r67 = r67 & 0x1FFu;
+		am_r13 = fd6818_read(&fd, FD6818_REG_GAIN);
+	}
 #endif
 	st->carrier = false;
 	st->tone_ok = mode != RADIO_MODE_FM || fd6818_rx_tone_ok(&fd, fd_tone(rx_tone.type));
@@ -913,6 +921,18 @@ void dm32_radio_diag(dm32_radio_diag_t *d)
 	d->fm_noise = hrc7000_fm_noise(&modem);
 	d->fd_writes = fd_bus.bus.writes;
 	d->rf_setup = rf_unlocked ? '-' : rf_b ? 'B' : 'A';
+#if CONFIG_AM_RX
+	d->am = fd6818_am_on(&fd);
+	d->agc_idx = fd.agc.idx;
+	d->agc_db = fd6818_agc_atten_db(&fd.agc);
+	d->agc_word = fd6818_agc_word(&fd.agc);
+	d->am_r67 = am_r67;
+	d->am_r13 = am_r13;
+	d->am_r7e = fd.am_r7e_seen;
+	d->am_r7e_off = fd.am_r7e_off;
+#else
+	d->am = false;
+#endif
 }
 
 // Receiver battery saving (FM receive only, the radio's own sequence: hardware-dm32.md 8.8): FD6818 idle with its

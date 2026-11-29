@@ -421,15 +421,23 @@ void fd6818_set_am(fd6818_t *dev, bool am)
 				r4f = fd6818_read(dev, FD6818_REG_SQ_NOISE);
 			}
 			dev->am_noise_off = fd6818_am_noise_offset(r4f);
+			// 0x7E as FM writes it: a read gives the chip's live gain-control state in some bits, not the word
+			if (!fm_value(dev->variant, FD6818_REG_AGC_CFG, &dev->am_r7e)) {
+				dev->am_r7e = fd6818_read(dev, FD6818_REG_AGC_CFG);
+			}
+			dev->am_r7e_seen = dev->am_r7e;
+			dev->am_r7e_off = 0;
 		}
 		fd6818_write(dev, FD6818_REG_AF, FD6818_AF_AM);
 		fd6818_write(dev, FD6818_REG_GAIN, FD6818_GAIN_AM_FULL);
 		fd6818_write(dev, FD6818_REG_AM_4A, FD6818_AM_4A);
+		fd6818_write(dev, FD6818_REG_AGC_CFG, fd6818_am_agc_cfg(dev->am_r7e));
 		fd6818_agc_reset(&dev->agc);
 	} else if (dev->am) {
 		fd6818_write(dev, FD6818_REG_GAIN, dev->r13);
 		fd6818_write(dev, FD6818_REG_AF, FD6818_AF_FM);
 		fd6818_write(dev, FD6818_REG_AM_4A, dev->r4a);
+		fd6818_write(dev, FD6818_REG_AGC_CFG, dev->am_r7e);
 	}
 	dev->am = am;
 }
@@ -442,6 +450,11 @@ bool fd6818_am_status(fd6818_t *dev, uint16_t r65, uint16_t r67, int16_t *rssi_d
 	// The reading and the gain it was taken at, before the loop's step changes the gain
 	*rssi_dbm = (int16_t)(*rssi_dbm + fd6818_agc_atten_db(&dev->agc));
 	*noise = fd6818_am_noise(r65, dev->am_noise_off);
+	// For diagnostics: the chip's gain control should stay at the index fd6818_am_agc_cfg fixed it at
+	dev->am_r7e_seen = fd6818_read(dev, FD6818_REG_AGC_CFG);
+	if ((dev->am_r7e_seen & FD6818_AGC_CFG_IDX) != (FD6818_AGC_IDX_GAIN << 12)) {
+		dev->am_r7e_off++;
+	}
 	if (fd6818_agc_step(&dev->agc, r67)) {
 		fd6818_write(dev, FD6818_REG_GAIN, fd6818_agc_word(&dev->agc));
 	}
