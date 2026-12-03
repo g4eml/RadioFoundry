@@ -95,6 +95,33 @@ The ID database is kept as records and written in the format the radio reads: fo
 `IDDB_COMPACT`, else format N. A format N database read from a radio that reads C is offered for conversion; a format
 C database written to a radio that doesn't is converted to N, with a warning when records don't fit.
 
+## Installed app
+
+The editor installs as an app from Chromium browsers (Edge, Chrome): its own window, Start menu entry, and no network
+needed once installed. `site/rfoundrysite/webapp.py` writes, beside each language's `codeplug/index.html`:
+
+| File | Does |
+|---|---|
+| `manifest.json` | The web app manifest. Scope and start URL are `codeplug/`, so the app window holds the editor alone and other site pages open in the browser |
+| `sw.js` | The service worker, from `site/templates/codeplug-sw.js`. Install stores the page, `static/js`, `static/css`, `static/vendor`, the icons and `data/radios.json` and `data/releases.json` (about 1.7 MB) |
+
+The build also draws `static/img/app-192.png` and `app-512.png` from `icon.svg`; browsers offer the install only
+with both sizes.
+
+| Request | Served |
+|---|---|
+| `static/` | Cache first. URLs carry the build's `?v=` stamp. A module loaded with `import()` has none and matches this build's copy |
+| The page, `data/` | Network first, the cached copy when offline |
+| Another origin (RadioID.net, proxies) | Not handled: the network as usual |
+
+The cache name holds the static hash and the commit, so every build installs a new worker. It takes over when every
+window of the old one is closed, then deletes the old cache. `static/js/editor/install.js` registers the worker and
+shows **Install as app** when the browser fires `beforeinstallprompt`. In the app window
+(`display-mode: standalone`) `site.css` hides the site menu and help cards.
+
+To try it locally: `python3 site/build.py --serve`, open `http://localhost:8000/codeplug/index.html` (a worker needs
+localhost or https). DevTools > Application shows the manifest, the worker and the cache.
+
 ## RadioID.net
 
 RadioID.net's API sends no CORS headers. `radioid.js` tries a request directly, then through a public CORS proxy

@@ -775,3 +775,10 @@ abbr.gl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; bo
 /* Practice mode: the simulated radio's screen and the user's hands (app.js simRadioPanel) */
 .sim-radio { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0 0 var(--space-3); }
 .sim-radio .btn { padding: 0.25em 0.75em; font-size: 0.9em; }
+
+/* The Codeplug Editor installed as an app (static/js/editor/install.js): its window shows the editor, not the
+   site's menu and help cards, whose pages would open in the browser anyway */
+#install-app { margin-top: var(--space-1); }
+@media (display-mode: standalone) {
+	.page-codeplug .site-nav, .page-codeplug .nav-toggle, .page-codeplug .footer-help { display: none; }
+}

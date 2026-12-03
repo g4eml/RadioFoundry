@@ -1595,6 +1595,8 @@
  "editor.title": "电台频率编辑器",
  "editor.lead": "编辑信道、区域、联系人和 DMR ID 数据库，然后写入电台或保存到文件。所有内容都留在您的电脑上。",
  "editor.loading": "正在加载电台频率编辑器……",
+ "editor.install": "安装为应用",
+ "editor.install_help": "将电台频率编辑器安装为应用，拥有独立窗口和开始菜单项。安装后无需联网即可使用。",
  "editor.noscript": "电台频率编辑器需要 JavaScript。",
  "editor.no_serial": "此浏览器无法访问电台。可在此打开、编辑和保存文件；要读取或写入电台，请使用基于 Chromium 的浏览器，例如 Chrome、Edge 或 Opera。",
  "editor.sim": "模拟：从电台读取和写入电台使用模拟的 DM-1701。",
