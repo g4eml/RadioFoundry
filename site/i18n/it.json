@@ -1471,6 +1471,8 @@
  "editor.title": "Editor codeplug",
  "editor.lead": "Modifica canali, zone, contatti e il database di ID DMR, poi scrivili sulla radio o salvali in un file. Tutto resta sul tuo computer.",
  "editor.loading": "Caricamento dell'editor codeplug…",
+ "editor.install": "Installa come app",
+ "editor.install_help": "Installa l'Editor codeplug come app, con una propria finestra e una voce nel menu Start. Poi funziona anche senza connessione a internet.",
  "editor.noscript": "L'editor codeplug richiede JavaScript.",
  "editor.no_serial": "Questo browser non può raggiungere una radio. Qui si possono aprire, modificare e salvare file; per leggere o scrivere una radio, usa un browser basato su Chromium come Chrome, Edge o Opera.",
  "editor.sim": "Simulazione: Leggi dalla radio e Scrivi sulla radio usano un DM-1701 simulato.",

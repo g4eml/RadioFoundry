@@ -742,3 +742,10 @@ abbr.gl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; bo
 	background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm);
 	box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); font-size: var(--text-sm); line-height: var(--line); }
 .gl-pop[hidden] { display: none; }
+
+/* The Codeplug Editor installed as an app (static/js/editor/install.js): its window shows the editor, not the
+   site's menu and help cards, whose pages would open in the browser anyway */
+#install-app { margin-top: var(--space-1); }
+@media (display-mode: standalone) {
+	.page-codeplug .site-nav, .page-codeplug .nav-toggle, .page-codeplug .footer-help { display: none; }
+}

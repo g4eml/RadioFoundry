@@ -21,7 +21,7 @@ import posixpath
 import re
 import shutil
 
-from . import device, docs as docsmod, i18n, repo, shots, social, tmpl, toolzip
+from . import device, docs as docsmod, i18n, repo, shots, social, tmpl, toolzip, webapp
 
 
 def _release_version():
@@ -363,6 +363,7 @@ class Site:
 			b["look_renders"] = {lk["id"]: device.render(b, lk["name"], lk["id"]) for lk in b["looks"]}
 		with open(os.path.join(self.out, "static", "img", "social.png"), "wb") as f:
 			f.write(social.png(social.card(self.boards)))
+		webapp.write_icons(self.out)
 		self.tool = toolzip.write(os.path.join(self.out, "downloads"))
 		data = self.json_data()
 		for name, obj in data.items():
@@ -825,10 +826,26 @@ class Site:
 			   # the searchable lists (editor/combo.js): a classic script, ahead of the editor's module
 			   '<script src="{{root}}static/vendor/tom-select/tom-select.complete.min.js?v=%s"></script>'
 			   '<script type="module" src="{{root}}static/js/editor/app.js?v=%s"></script>' % (strings, self.asset_version, self.asset_version))
+		# the installable app (webapp.py): its worker registers from editor/install.js
+		scripts += '<script type="module" src="{{root}}static/js/editor/install.js?v=%s"></script>' % self.asset_version
 		# ahead of site.css, whose rules give the lists the site's look
-		styles = '<link rel="stylesheet" href="{{root}}static/vendor/tom-select/tom-select.default.css?v=%s">\n' % self.asset_version
+		styles = ('<link rel="manifest" href="%s">\n<meta name="theme-color" content="#121417">\n'
+			  '<link rel="stylesheet" href="{{root}}static/vendor/tom-select/tom-select.default.css?v=%s">\n'
+			  % (webapp.MANIFEST, self.asset_version))
 		self.page(lang, "codeplug/index.html", self.t(lang, "editor.title"), self.tpl.render("codeplug", {}, lang),
 			  "codeplug", description=self.t(lang, "editor.lead"), scripts=scripts, styles=styles, nav="codeplug", footer=self.reports_footer(lang))
+		self.codeplug_app(lang)
+
+	def codeplug_app(self, lang):
+		"""The editor's web app manifest and service worker, beside its page (webapp.py)."""
+		d = self.i18n.prefix(lang) + "codeplug/"
+		root = "../" * d.count("/")
+		meta = next(l for l in self.i18n.languages if l["code"] == lang)
+		title = self.t(lang, "editor.title")
+		version = "%s-%s" % (self.asset_version, self.git)
+		self.write(d + webapp.MANIFEST, webapp.manifest(lang, meta.get("dir", "ltr"), "RadioFoundry " + title, title,
+								  self.t(lang, "editor.lead"), root, self.asset_version))
+		self.write(d + webapp.WORKER, webapp.worker(root, webapp.precache(self.out, self.asset_version), version))
 
 	def errors_paragraph(self, lang):
 		"""The error tracker's note, folded into the flasher's one privacy note: only when the build has an address."""
