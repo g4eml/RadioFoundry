@@ -2093,7 +2093,7 @@ static void test_scan_led(void)
 	CHECK((sm.view.leds & (RADIO_LED_GREEN | RADIO_LED_BLUE)) == (RADIO_LED_GREEN | RADIO_LED_BLUE));
 	air.on = false;
 	req(RREQ_SCAN, RSCAN_STOP);
-	run(600);
+	run(DMR_CALL_FADE_MS + 210);	// the call ends after its fade time
 	CHECK(!hw.led[LED_BLUE]);
 	board.caps &= ~(CAP_LED_SCAN_FLASH | CAP_LED_RGB);
 }
