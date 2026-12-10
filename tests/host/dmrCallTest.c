@@ -2910,7 +2910,8 @@ static void test_rx_own_id_parrot(void)
 	own_call_then_idle();
 	rx_call(lc, 1, true, 0, 0, false, &frame);
 	run_ms(370);
-	CHECK(V()->state == DMR_CALL_STATE_IDLE);
+	// With a fade longer than the window (a weak-signal hold) the echo is still on: the parrot joins it, still dropped
+	CHECK(DMR_CALL_FADE_MS > 370 || V()->state == DMR_CALL_STATE_IDLE);
 	rx_call(lc, 1, true, 0, 1, true, &frame);	// the parrot, 550 ms after our call ended
 	CHECK(sink_log.begins == 0);
 
