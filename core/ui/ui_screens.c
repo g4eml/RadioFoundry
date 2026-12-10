@@ -18,6 +18,7 @@
 
 ui_layout_t ui_layout;
 static const font_t *font_largest;	// the large text setting's font (large_font)
+static const font_t *font_huge;		// ... above it, on up to two lines (CONFIG_FONT_HUGE, the 240 px class); NULL none
 
 // Colors carry meaning only (P5); every color cue also has a word. On 1 bpp panels everything is ink on paper
 // and pills are inverse video
@@ -196,6 +197,15 @@ void ui_layout_init(void)
 	const font_t *f12 = aa ? &font_aa_12x24 : &font_12x24;
 	font_largest = aa ? FONT_AA_LARGEST : FONT_LARGEST;
 	bool wide = w >= 220 && h >= UI_TALL_PX;
+	font_huge = NULL;
+#if CONFIG_FONT_HUGE
+	bool huge = aa && wide;
+#ifdef FONT_BOTH
+	huge = huge && font_huge_on;
+#endif
+	if (huge)
+		font_huge = &font_aa_24x48;
+#endif
 	if (wide) {
 		L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;
 #if CONFIG_FONT_BIG
@@ -2439,25 +2449,52 @@ static const font_t *large_font(const char *text, int room, char *out, size_t ca
 	return L->medium;	// out: the shortest form, shortened when drawn
 }
 
+// Large text's lines in the huge font (static: the ui task's stack is tight)
+static char huge_lines[3][64];
+
+// One of large-text Home's two items in its half of the screen (room rows from y): on a panel with the huge font, the
+// whole text on up to two lines of it, wrapped at a space and centered in the half; else one line at the top of the
+// half in the largest font it fits (large_font), as before
+static void draw_large_item(const char *text, int y, int room, color_t c)
+{
+	int w = gfx_width();
+	char form[48], fit[48];
+	const font_t *hf = font_huge;
+	if (hf != NULL && hf->h <= room) {
+		int max = room >= 2 * hf->h ? 2 : 1;
+		bool more = true;
+		for (int level = 0; more; level++) {
+			gfx_text_alt(text, level, form, sizeof form, &more);
+			// One line more than allowed: a count over max means the text doesn't fit whole
+			int n = wrap_lines(hf, form, w, max + 1, huge_lines, false);
+			if (n > max)
+				continue;
+			int top = y + (room - n * hf->h) / 2;
+			for (int i = 0; i < n; i++)
+				gfx_text(hf, 0, top + i * hf->h, huge_lines[i], c);
+			return;
+		}
+	}
+	const font_t *f = large_font(text, room, form, sizeof form);
+	gfx_text_fit(f, form, w, fit, sizeof fit);
+	gfx_text(f, 0, y, fit, c);
+}
+
 // Large-text Home (accessibility): the status strip, the channel and the talk target, each as large as fits
 static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
-	int w = gfx_width();
-	char buf[48], fit[48];
+	char buf[48];
 	sbuf_t b;
 	int y = L->strip_h + 2;
 	int room = (L->hint_y - y) / 2;
-	char form[48];
 	sb_init(&b, buf, sizeof buf);
 	bool tx = v->state == RS_TX && v->vfo;
 	if (v->vfo)
 		sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
 	else
 		sb_str(&b, v->ch.name);
-	const font_t *f = large_font(buf, room, form, sizeof form);
-	gfx_text_fit(f, form, w, fit, sizeof fit);
-	gfx_text(f, 0, y, fit, tx ? ui_col.tx : ui_col.fg);
+	draw_large_item(buf, y, room, tx ? ui_col.tx : ui_col.fg);
 	y += room;
 	sb_init(&b, buf, sizeof buf);
 #if CONFIG_DMR
@@ -2480,9 +2517,7 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 		sb_chr(&b, ' ');
 		sb_str(&b, ui_power_name(v->power, v->ch.tx_hz));
 	}
-	f = large_font(buf, room, form, sizeof form);
-	gfx_text_fit(f, form, w, fit, sizeof fit);
-	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
+	draw_large_item(buf, y, room, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)

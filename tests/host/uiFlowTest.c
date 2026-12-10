@@ -2162,6 +2162,30 @@ static void fm_duplex_home_checks(void)
 	}
 }
 
+// Large text on Home: the channel name on two lines of the 24x48 font where the radio has it (CONFIG_FONT_HUGE), on
+// one line of the largest font it fits elsewhere, as before. The sim's channel 3 is "COUNTY DMR", talkgroup "TG 3100 USA"
+static void large_text_home_checks(void)
+{
+	char err[300];
+	for (int g = 0; g < sim_geom_count; g++) {
+		sim_reset(&sim_geoms[g], SIM_MAP_K);
+		// Settings > Display > Large text: the sixth row, the third built without the color rows
+		bool ok = sim_run(CONFIG_UI_COLOR ? "ok 7 2 down down down down down ok long:back" : "ok 7 2 down down ok long:back",
+				  err, sizeof err);
+		if (ok)
+			ok = sim_run("expect:screen=home expect:hides=Local_repeaters expect:shows=COUNTY", err, sizeof err);
+		if (ok && sim_geoms[g].huge)
+			ok = sim_run("expect:hides=COUNTY_DMR expect:shows=DMR expect:shows=TG_3100 expect:shows=USA", err,
+				     sizeof err);
+		else if (ok && sim_geoms[g].w >= 160)
+			ok = sim_run("expect:shows=COUNTY_DMR", err, sizeof err);
+		if (!ok) {
+			printf("FAIL large text Home [%s]: %s\n", sim_geoms[g].name, err);
+			fails++;
+		}
+	}
+}
+
 static void no_battery_checks(void)
 {
 	static const struct { const char *name, *script, *expect; } cases[] = {
@@ -2584,6 +2608,7 @@ int main(void)
 	station_checks();
 	vfo_split_dmr_checks();
 	fm_duplex_home_checks();
+	large_text_home_checks();
 	no_battery_checks();
 	dark_key_checks();
 #if CONFIG_VOLUME_BAR

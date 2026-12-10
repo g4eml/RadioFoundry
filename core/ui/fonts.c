@@ -3,7 +3,7 @@
 // The UI's fonts. The bitmaps are Spleen 2.1.0 by Frederic Cambus (BSD-2-Clause, see core/ui/fonts/spleen_*.inc and
 // LICENSES/BSD-2-Clause.txt). CONFIG_FONT_AA replaces the sizes from 6x12 up with JetBrains Mono Bold, anti-aliased,
 // for color panels (font.h), and CONFIG_FONT_BIG adds its 9x18 (OFL-1.1, core/ui/fonts/jbmono_*.inc and
-// LICENSES/OFL-1.1.txt). Both converted by tools/fontconv.py. CONFIG_LANG_ZH adds a 16x16 CJK face from Noto Sans
+// LICENSES/OFL-1.1.txt), and CONFIG_FONT_HUGE its 24x48 for large text. Both converted by tools/fontconv.py. CONFIG_LANG_ZH adds a 16x16 CJK face from Noto Sans
 // CJK SC 2.004 (OFL-1.1, core/ui/cjk_font_data.c and LICENSES/OFL-1.1.txt), which tools/cjkfont.py builds from the
 // catalogs themselves.
 #include "font.h"
@@ -24,10 +24,16 @@ FONT(font_5x8, spleen_5x8, SPLEEN_5X8, 1);
 #if CONFIG_FONT_XL
 #include "fonts/jbmono_16x32.inc"
 #endif
+#if CONFIG_FONT_HUGE
+#include "fonts/jbmono_24x48.inc"
+#endif
 #ifdef FONT_BOTH
 bool font_aa_on = true;
 #if CONFIG_FONT_BIG
 bool font_big_on = true;
+#endif
+#if CONFIG_FONT_HUGE
+bool font_huge_on = true;
 #endif
 #define AA(n)	font_aa_##n
 #else
@@ -41,6 +47,9 @@ FONT(AA(9x18), jbmono_9x18, JBMONO_9X18, JBMONO_9X18_BPP);
 #endif
 #if CONFIG_FONT_XL
 FONT(AA(16x32), jbmono_16x32, JBMONO_16X32, JBMONO_16X32_BPP);
+#endif
+#if CONFIG_FONT_HUGE
+FONT(AA(24x48), jbmono_24x48, JBMONO_24X48, JBMONO_24X48_BPP);
 #endif
 #endif
 
