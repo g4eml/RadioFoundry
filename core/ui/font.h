@@ -68,6 +68,10 @@ extern const font_t font_aa_16x32;
 #else
 #define FONT_AA_LARGEST	(&font_aa_12x24)
 #endif
+#if CONFIG_FONT_HUGE
+extern bool font_huge_on;	// the simulator's switch: a display class whose radio is built without FONT_HUGE
+extern const font_t font_aa_24x48;
+#endif
 #else
 #define font_aa_6x12	font_6x12
 #define font_aa_8x16	font_8x16
@@ -76,6 +80,10 @@ extern const font_t font_aa_16x32;
 #if CONFIG_FONT_BIG
 extern const font_t font_9x18;
 #define font_aa_9x18	font_9x18
+#endif
+#if CONFIG_FONT_HUGE && CONFIG_FONT_AA
+extern const font_t font_24x48;	// CONFIG_FONT_HUGE: large text's font, anti-aliased only
+#define font_aa_24x48	font_24x48
 #endif
 #endif
 
