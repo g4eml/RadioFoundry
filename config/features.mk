@@ -178,8 +178,8 @@ CONFIG_FONT_AA ?= n
 # larger text on 240 px and wider color panels: lists, labels and the status strip in a 9x18 font instead of 8x16
 # (12% larger, 24 characters a line on a 240 px panel instead of 27). About 3 KB more flash (needs FONT_AA)
 CONFIG_FONT_BIG ?= n
-# Settings > Display > Large text on 240 px and wider color panels: Home's channel and talk target in a 24x48 font, on
-# up to two lines each, instead of the 16x32 the normal Home already uses. About 34 KB more flash (needs FONT_AA)
+# Settings > Display > Large text on 240 px and wider color panels: Home's channel and talk target (dual watch: both
+# channels) in a 24x48 font, on up to two lines each, instead of the 16x32 the normal Home already uses. About 34 KB more flash (needs FONT_AA)
 CONFIG_FONT_HUGE ?= n
 # Spanish on the radio (Settings > Display > Language; core/ui/lang/es.po, docs/dev/translating.md). About 28 KB with
 # the lookup and the accented letters of every font (7.5 KB), which the first language brings; each further one adds

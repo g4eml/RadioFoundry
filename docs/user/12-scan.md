@@ -205,8 +205,9 @@ the radio is: "Dual watch off: on COUNTY DMR".
 | **VFO** | The selected channel to the VFO, and back |
 | **Back**, twice | Stops, staying on the selected channel |
 
-Starting dual watch stops a zone scan. With **Large text** on (Settings > Display) Home shows one line per channel, the selected one
-marked with an arrow.
+Starting dual watch stops a zone scan. With **Large text** on (Settings > Display), Home shows only the two channels, with
+an arrow next to the selected one. On radios with a 240 px wide color screen, each channel uses an extra large font and
+continues onto a second line when it needs to.
 
 [Design and layouts for every display](../ux/dual-watch.md)
 

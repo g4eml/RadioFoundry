@@ -2163,7 +2163,7 @@ static void fm_duplex_home_checks(void)
 }
 
 // Large text on Home: the channel name on two lines of the 24x48 font where the radio has it (CONFIG_FONT_HUGE), on
-// one line of the largest font it fits elsewhere, as before. The sim's channel 3 is "COUNTY DMR", talkgroup "TG 3100 USA"
+// one line of the largest font it fits elsewhere, as before; in dual watch too. The sim's channel 3 is "COUNTY DMR", talkgroup "TG 3100 USA"
 static void large_text_home_checks(void)
 {
 	char err[300];
@@ -2179,6 +2179,14 @@ static void large_text_home_checks(void)
 				     sizeof err);
 		else if (ok && sim_geoms[g].w >= 160)
 			ok = sim_run("expect:shows=COUNTY_DMR", err, sizeof err);
+#if CONFIG_DUAL_WATCH
+		// Dual watch the same, the pane's letter first: "A COUNTY" then "DMR" (the selected pane, with its arrow)
+		if (ok)
+			ok = sim_run("quick 7 ctx 3 5 ok wait:3000 expect:dual=1 expect:shows=Metro", err, sizeof err);
+		if (ok && sim_geoms[g].huge)
+			ok = sim_run("expect:hides=A_COUNTY_DMR expect:shows=A_COUNTY expect:hides=B_Metro_DMR expect:shows=B_Metro",
+				     err, sizeof err);
+#endif
 		if (!ok) {
 			printf("FAIL large text Home [%s]: %s\n", sim_geoms[g].name, err);
 			fails++;

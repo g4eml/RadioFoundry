@@ -2890,8 +2890,24 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 	}
 }
 
+// A line of dual watch's large text at x, y in f; boxed: its first character (the pane's letter) in a filled box of the
+// color c, as the tag on Home (receiving or transmitting; the strip has the word)
+static void dual_large_line(const font_t *f, int x, int y, const char *text, color_t c, bool boxed)
+{
+	if (!boxed) {
+		gfx_text(f, x, y, text, c);
+		return;
+	}
+	char letter[2] = { text[0], 0 };
+	gfx_fill(x, y, f->w, f->h, c);
+	gfx_text(f, x, y, letter, gfx_bpp() == 1 ? ui_col.bg : ui_col.pill_dark_fg);
+	gfx_text(f, x + f->w, y, text + 1, c);
+}
+
 // Large text (Settings > Display): the two channels only, each as large as fits. The selected one has the arrow;
-// the one a call comes in on is green and says RX (a word, for mono displays)
+// the one a call comes in on is green and says RX (a word, for mono displays). On a panel with the huge font
+// (CONFIG_FONT_HUGE) each channel takes up to two lines of it, wrapped at a space and centered in its half, as on
+// the single-channel Home (draw_large_item); one that doesn't fit them gets one line in the largest font it fits
 static void dual_large(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2911,6 +2927,25 @@ static void dual_large(const radio_view_t *v, const ui_state_t *s)
 			sb_str(&b, name);
 		} else
 			sb_str(&b, p->name);
+		bool tx = v->state == RS_TX && d->sel == i, rx = !tx && p->rx;
+		color_t c = s->entry && d->sel == i && p->vfo ? ui_col.warn :
+			    tx ? ui_col.tx : rx ? ui_col.rx : d->sel == i ? ui_col.fg : ui_col.dim;
+		const font_t *hf = font_huge;
+		if (hf != NULL && hf->h <= room) {
+			int max = room >= 2 * hf->h ? 2 : 1;
+			int aw = d->sel == i ? hf->w / 3 + 2 : 0, ah = (hf->h / 2) | 1;
+			// One line more than allowed: a count over max means the text doesn't fit whole
+			int n = wrap_lines(hf, buf, w - aw, max + 1, huge_lines, false);
+			if (n <= max) {
+				int top = y + (room - n * hf->h) / 2;
+				if (aw)
+					dual_arrow(0, top + (hf->h - ah) / 2, ah, aw - 2, c);
+				for (int k = 0; k < n; k++)
+					dual_large_line(hf, aw, top + k * hf->h, huge_lines[k], c, k == 0 && (rx || tx));
+				y += room;
+				continue;
+			}
+		}
 		const font_t *f = large_font(buf, room, form, sizeof form);
 		if (gfx_text_width(f, form) + (d->sel == i ? f->w / 3 + 2 : 0) > w) {
 			const font_t *smaller[] = { L->large, L->medium, L->small };
@@ -2920,23 +2955,13 @@ static void dual_large(const radio_view_t *v, const ui_state_t *s)
 					break;
 			}
 		}
-		bool tx = v->state == RS_TX && d->sel == i, rx = !tx && p->rx;
-		color_t c = s->entry && d->sel == i && p->vfo ? ui_col.warn :
-			    tx ? ui_col.tx : rx ? ui_col.rx : d->sel == i ? ui_col.fg : ui_col.dim;
 		// The arrow in the room a selection bar would take: f->w / 3 wide, half the letter high, a 2 px gap; the
 		// other line starts at 0
 		int aw = d->sel == i ? f->w / 3 + 2 : 0, ah = (f->h / 2) | 1;
 		if (aw)
 			dual_arrow(0, y + (f->h - ah) / 2, ah, aw - 2, c);
 		gfx_text_fit(f, form, w - aw, fit, sizeof fit);
-		if (rx || tx) {	// receiving or transmitting: the letter in a filled box, as the tag on Home (the strip has the word)
-			char letter[2] = { fit[0], 0 };
-			gfx_fill(aw, y, f->w, f->h, c);
-			gfx_text(f, aw, y, letter, gfx_bpp() == 1 ? ui_col.bg : ui_col.pill_dark_fg);
-			gfx_text(f, aw + f->w, y, fit + 1, c);
-		} else {
-			gfx_text(f, aw, y, fit, c);
-		}
+		dual_large_line(f, aw, y, fit, c, rx || tx);
 		y += room;
 	}
 }
@@ -3242,6 +3267,8 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
 			cut = n;
 	}
 	bool fits_all = t[n] == 0 || t[n] == '\n';
+	if (!fits_all && t[n] == ' ')
+		cut = n;	// the line is full just before a space: break there, not at an earlier one
 	if (!fits_all && cut > 0)
 		n = cut;
 	if (n == 0 && t[0] && t[0] != '\n') {
@@ -3269,6 +3296,8 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
 		n++;
 	}
 	bool fits_all = t[n] == 0 || t[n] == '\n';
+	if (!fits_all && t[n] == ' ')
+		cut = n;	// the line is full just before a space: break there, not at an earlier one
 	if (!fits_all && cut > 0)
 		n = cut;
 	if (n == 0 && t[0] && t[0] != '\n')
