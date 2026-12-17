@@ -16,6 +16,14 @@ CONFIG_FONT_AA ?= y
 CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
 # Large text's 24x48 font (needs FONT_AA too): about 34 KB of the code space's free 107 KB
 CONFIG_FONT_HUGE ?= $(CONFIG_FONT_AA)
+# G4EML's build: English only, no P25 or NXDN, and nothing on the host link but CPS and the debug link (no PPP, so
+# no IP gateway, TCP services, TFTP, SNMP or mDNS, and no MMDVM hotspot). Each still builds when turned back on
+CONFIG_LANG_ES ?= n
+CONFIG_P25 ?= n
+CONFIG_NXDN ?= n
+CONFIG_NET_PPP ?= n
+CONFIG_DMR_IP_GATEWAY ?= n
+CONFIG_HOTSPOT ?= n
 # The frame buffer holds only the safe area inside those insets, 4 bits a pixel with each row rounded up to whole bytes:
 # 220 x 310, 34,100 B at the defaults instead of the whole panel's 38,400. Nothing is drawn in the insets; the panel's
 # own memory keeps their background. It is worked out from the insets (board.mk) rather than written as a number,
