@@ -15,19 +15,27 @@
 // mobile), AM everywhere in the world. hi is exclusive
 #define RADIO_AM_LO_HZ		108000000u
 #define RADIO_AM_HI_HZ		137000000u
+// The military (UHF) air band, AM, 25 kHz channels. Received in AM on a board with CAP_AM_RX_MIL wherever its band
+// table reaches it. The VHF band's 8.33 kHz channel names don't apply here. hi is exclusive
+#define RADIO_AM_MIL_LO_HZ	225000000u
+#define RADIO_AM_MIL_HI_HZ	400000000u
 
 // Air band channel steps: 25 kHz, and the 8.33 kHz spacing (25 kHz / 3) used in Europe. RADIO_AM_STEP_833 is the
 // step value that means "the 8.33 kHz grid" (radio_am_step_833 keeps the frequency on the exact grid)
 #define RADIO_AM_STEP_25K	25000u
 #define RADIO_AM_STEP_833	8333u
 
-// hz is in the air band
+// hz is in the VHF air band (the one with 8.33 kHz channel names)
 bool radio_am_band(uint32_t hz);
+// hz is in the military air band
+bool radio_am_mil_band(uint32_t hz);
 // This radio receives AM (CAP_AM_RX and board.radio->rx_am)
 bool radio_am_capable(void);
-// The channel (or the VFO's settings) is received in AM here: an FM channel in the air band on a radio that can
+// This radio receives AM on hz: the VHF air band, or the military one with CAP_AM_RX_MIL
+bool radio_am_rx_band(uint32_t hz);
+// The channel (or the VFO's settings) is received in AM here: an FM channel in an air band on a radio that can
 bool radio_am_channel(const channel_t *ch);
-// Transmitting on hz is refused because it is in the air band of a radio that receives AM there
+// Transmitting on hz is refused because it is in an air band where this radio receives AM
 bool radio_am_tx_refused(uint32_t hz);
 // One 8.33 kHz VFO step from hz in dir. In the air band, to the next channel name in dir, the 25 kHz names included
 // (118.000, 118.005, 118.010, 118.015, 118.025, 118.030): two names of one channel are two steps. A frequency typed

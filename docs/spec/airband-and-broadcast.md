@@ -42,6 +42,13 @@ received in AM too: `tune()` sets `view.ch.mode` to FM in the air band and the b
 `core/radio/radio_bands.h`), the VFO's own mode with it, and RREQ_MODE refuses DMR there. The codeplug keeps the stored mode. Against a stored AM flag: it would need the native codeplug first, and an AM
 channel outside the air band has no use on these radios.
 
+The military (UHF) air band, 225-400 MHz (`RADIO_AM_MIL_LO_HZ` / `RADIO_AM_MIL_HI_HZ`), is AM too. A board whose AM
+receiver works there sets `CAP_AM_RX_MIL` with `CAP_AM_RX`, and an FM channel or the VFO in that range is then received
+in AM wherever the band table reaches it (usually only while receive past the rated bands is on). Everything in 3.2
+applies there except the 8.33 kHz channel names (3.4): a frequency in that band is tuned as stored, and the 8.33 kHz
+step follows the plain n x 25/3 kHz grid. `radio_am_rx_band()` is the test for both bands; `radio_am_band()` is the VHF
+band alone. See [feature-matrix.md](../feature-matrix.md) for the radios that have it.
+
 The Codeplug Editor follows the same rule (`listenBand()` in `site/static/js/codeplug/model.js`, with the air band and
 65-108 MHz for broadcast): a channel with its RX frequency in either band is RX Only with TX on RX, whether RX was
 typed, read from the radio or imported (`followListen()`), so the channel list, the exports and the image written show no
@@ -60,7 +67,7 @@ zero offset and no tone in the air band. This works offline and leaves the codep
 
 | Item | Behavior |
 |---|---|
-| When | `CONFIG_AM_RX`, the board has `CAP_AM_RX` and `board.radio->rx_am`, and the channel's or the VFO's RX frequency is in [108, 137) MHz, whatever its stored mode (3.1) |
+| When | `CONFIG_AM_RX`, the board has `CAP_AM_RX` and `board.radio->rx_am`, and the channel's or the VFO's RX frequency is in [108, 137) MHz, or in [225, 400) MHz with `CAP_AM_RX_MIL`, whatever its stored mode (3.1) |
 | Tuning | `tune()` calls `rx_am(hz, bw)` instead of `rx()`; if the board refuses, FM as before. `view.am` says AM is on |
 | Transmit | refused with `TXDENY_AM` whenever `view.am`, and for any TX frequency in the air band on an AM radio (split channels, DMR channels, the VFO, the data service, the hotspot's frequencies) |
 | Squelch | in AM the board's `status()` gives `noise` on the FM noise scale (larger = weaker) from the reading that tells a carrier from an empty channel in AM, so the levels and hysteresis are the FM ones (3.3). `view.noise` holds that value in AM. Scan uses the same value |

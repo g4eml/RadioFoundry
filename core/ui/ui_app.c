@@ -952,7 +952,7 @@ bool ui_freq_entry_digit(char *digits, uint8_t *len, char d)
 static bool entry_no_channel(uint8_t len, uint32_t hz)
 {
 #if CONFIG_AM_RX
-	return len <= UI_ENTRY_MHZ + 3 && radio_am_tx_refused(hz) && radio_am_name_hz(hz / 1000u) == 0;
+	return len <= UI_ENTRY_MHZ + 3 && radio_am_capable() && radio_am_band(hz) && radio_am_name_hz(hz / 1000u) == 0;
 #else
 	(void)len;
 	(void)hz;
