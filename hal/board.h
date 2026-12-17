@@ -68,6 +68,9 @@ enum {
 	// An FM start tone set to sound on the speaker then plays before keying: the transmitter keys once it has played
 	// out. Independent of CAP_BEEP_NOT_ON_AIR: a radio can play beeps in FM TX and not in DMR TX
 	CAP_BEEP_NOT_IN_FM_TX = 1u << 12,
+	// With CAP_AM_RX: the AM receiver also works in the military air band (225-400 MHz, receive only;
+	// radio/radio_am.h), wherever the band table reaches it (usually only while receive past the rated bands is on)
+	CAP_AM_RX_MIL	= 1u << 13,
 };
 
 // What a hardware identity line names (board_t.hw_line; docs/spec/support-info.md 2)

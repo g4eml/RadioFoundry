@@ -10,19 +10,29 @@ bool radio_am_band(uint32_t hz)
 	return hz >= RADIO_AM_LO_HZ && hz < RADIO_AM_HI_HZ;
 }
 
+bool radio_am_mil_band(uint32_t hz)
+{
+	return hz >= RADIO_AM_MIL_LO_HZ && hz < RADIO_AM_MIL_HI_HZ;
+}
+
 bool radio_am_capable(void)
 {
 	return CONFIG_AM_RX && (board.caps & CAP_AM_RX) != 0 && board.radio != NULL && board.radio->rx_am != NULL;
 }
 
+bool radio_am_rx_band(uint32_t hz)
+{
+	return radio_am_capable() && (radio_am_band(hz) || ((board.caps & CAP_AM_RX_MIL) != 0 && radio_am_mil_band(hz)));
+}
+
 bool radio_am_channel(const channel_t *ch)
 {
-	return radio_am_capable() && ch->mode == RADIO_MODE_FM && radio_am_band(ch->rx_hz);
+	return ch->mode == RADIO_MODE_FM && radio_am_rx_band(ch->rx_hz);
 }
 
 bool radio_am_tx_refused(uint32_t hz)
 {
-	return radio_am_capable() && radio_am_band(hz);
+	return radio_am_rx_band(hz);
 }
 
 // Grid point n of the 8.33 kHz grid is n x 25000 / 3 Hz, rounded to the Hz

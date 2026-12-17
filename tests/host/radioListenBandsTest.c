@@ -150,20 +150,22 @@ static void v_encode(const int16_t *pcm, uint8_t *bits) { (void)pcm; memset(bits
 static void v_decode(const uint8_t *bits, int16_t *pcm) { (void)bits; memset(pcm, 0, VOCODER_FRAME_SAMPLES * 2); }
 static const hal_vocoder_t fake_vocoder = { v_present, v_reset, v_encode, v_decode, NULL, NULL, NULL, NULL, NULL };
 
-// A band table with the air band and the broadcast band: RX-only bands below the VHF transmit band
+// A band table with the air band and the broadcast band: RX-only bands below the VHF transmit band, and RX only from
+// the VHF band's top to the UHF band (the military air band, as with receive past the rated bands on)
 static const band_t bands[] = {
 	{ 136000000, 174000000, true },
 	{ 400000000, 480000000, true },
 	{ 108000000, 136000000, false },
 	{ 65000000, 108000000, false },
+	{ 174000000, 400000000, false },
 };
 static const char *const power_names[] = { "L", "M", "H" };
 
 const board_t board = {
 	.name = "fake-am",
-	.caps = CAP_AM_RX | CAP_BCAST_FM | CAP_DMR,
+	.caps = CAP_AM_RX | CAP_AM_RX_MIL | CAP_BCAST_FM | CAP_DMR,
 	.bands = bands,
-	.band_count = 4,
+	.band_count = 5,
 	.bcast = &fake_bcast,
 	.power_count = 3,
 	.power_names = power_names,
@@ -322,6 +324,15 @@ static void test_helpers(void)
 	CHECK(radio_am_channel(&ch));
 	ch.mode = RADIO_MODE_DMR;
 	CHECK(!radio_am_channel(&ch));
+	// The military air band (CAP_AM_RX_MIL): AM and receive only, without the VHF band's channel names
+	CHECK(radio_am_mil_band(225000000) && radio_am_mil_band(399975000));
+	CHECK(!radio_am_mil_band(224999999) && !radio_am_mil_band(400000000));
+	CHECK(radio_am_rx_band(243000000) && radio_am_tx_refused(243000000) && !radio_am_band(243000000));
+	CHECK(!radio_am_rx_band(222000000) && !radio_am_tx_refused(430000000));
+	CHECK(radio_am_tune_hz(243010000) == 243010000);
+	ch.rx_hz = 243000000;
+	ch.mode = RADIO_MODE_FM;
+	CHECK(radio_am_channel(&ch));
 	// Channel names (spec 3.4): x.x00 and x.x05 are the block's first channel, x.x10 +8.333, x.x15 +16.667, x.x20 none
 	CHECK(radio_am_name_hz(118000) == 118000000 && radio_am_name_hz(118005) == 118000000);
 	CHECK(radio_am_name_hz(118010) == 118008333 && radio_am_name_hz(118015) == 118016667);
@@ -422,6 +433,23 @@ static void test_am_channel(void)
 	req(RREQ_ZONE_POS, 0);
 	run(50);
 	CHECK(sm.view.am && sm.view.ch.rx_hz == 118010000 && hw.rx_hz == 118008333);
+	chans[1].rx_hz = chans[1].tx_hz = 118100000;
+	req(RREQ_ZONE_POS, 6);
+	run(50);
+	req(RREQ_ZONE_POS, 0);
+	run(50);
+	CHECK(hw.rx_hz == 118100000);
+
+	// A channel in the military air band is received in AM too, tuned as stored
+	chans[1].rx_hz = chans[1].tx_hz = 243010000;
+	req(RREQ_ZONE_POS, 6);
+	run(50);
+	req(RREQ_ZONE_POS, 0);
+	run(50);
+	CHECK(sm.view.am && hw.am && hw.rx_hz == 243010000);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
 	chans[1].rx_hz = chans[1].tx_hz = 118100000;
 	req(RREQ_ZONE_POS, 6);
 	run(50);
