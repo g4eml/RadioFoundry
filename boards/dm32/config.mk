@@ -16,13 +16,15 @@ CONFIG_FONT_AA ?= y
 CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
 # Large text's 24x48 font (needs FONT_AA too): about 34 KB of the code space's free 107 KB
 CONFIG_FONT_HUGE ?= $(CONFIG_FONT_AA)
-# G4EML's build: English only, no P25, NXDN or DMR Tier III trunking, and nothing on the host link but CPS and the
-# debug link (no PPP, so no IP gateway, TCP services, TFTP, SNMP or mDNS, and no MMDVM hotspot). Each still builds
-# when turned back on
+# G4EML's build: English only, no P25, NXDN, DMR Tier III trunking or DMR privacy and AES, and nothing on the host link
+# but CPS and the debug link (no PPP, so no IP gateway, TCP services, TFTP, SNMP or mDNS, and no MMDVM hotspot). Each
+# still builds when turned back on
 CONFIG_LANG_ES ?= n
 CONFIG_P25 ?= n
 CONFIG_NXDN ?= n
 CONFIG_DMR_TRUNK ?= n
+CONFIG_DMR_PRIVACY ?= n
+CONFIG_DMR_AES ?= n
 CONFIG_NET_PPP ?= n
 CONFIG_DMR_IP_GATEWAY ?= n
 CONFIG_HOTSPOT ?= n
