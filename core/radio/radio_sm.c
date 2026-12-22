@@ -1660,7 +1660,7 @@ static void channel_step(radio_sm_t *sm, int dir, int steps, uint32_t now_ms)
 	}
 	// One tune at the end: a turn of several steps over trunked channels loaded each system on the way. A step that
 	// found nothing left ch on another channel: the last one found is read again
-	if (done != 0 && (done == steps || channel_read(sm->zone.channels[at], &ch))) {
+	if (done != 0 && (done == steps || channel_read(zone_channel(&sm->zone, at), &ch))) {
 		set_channel(sm, at, &ch);
 		tune(sm, now_ms);
 	}

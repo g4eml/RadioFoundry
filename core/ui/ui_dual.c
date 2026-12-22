@@ -470,7 +470,7 @@ static bool can_watch(const ui_dual_ref_t *r)
 	if (r->vfo)
 		return CONFIG_VFO;
 	return codeplug_zone(r->zone, z) && r->pos < z->count && r->pos < CODEPLUG_ZONE_MAX &&
-		codeplug_channel(z->channels[r->pos], &ui_tmp_ch) && !codeplug_kind_trunked(ui_tmp_ch.kind);
+		codeplug_channel(zone_channel(z, r->pos), &ui_tmp_ch) && !codeplug_kind_trunked(ui_tmp_ch.kind);
 }
 
 // B with no last B to use: the next channel of a's zone that can be watched, else the first one of a later zone, else
