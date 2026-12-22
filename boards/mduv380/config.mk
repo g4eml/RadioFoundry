@@ -14,6 +14,18 @@ CONFIG_APRS_IGATE ?= n
 CONFIG_SNMP ?= n
 CONFIG_NET_RIGCTL ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
+# G4EML's build: English only, no P25, NXDN, DMR Tier III trunking or DMR privacy and AES, and nothing on the host link
+# but CPS and the debug link (no USB network adapter, so no IP gateway or its services, and no MMDVM hotspot). Each
+# still builds when turned back on
+CONFIG_LANG_ES ?= n
+CONFIG_P25 ?= n
+CONFIG_NXDN ?= n
+CONFIG_DMR_TRUNK ?= n
+CONFIG_DMR_PRIVACY ?= n
+CONFIG_DMR_AES ?= n
+CONFIG_USB_NETWORK ?= n
+CONFIG_DMR_IP_GATEWAY ?= n
+CONFIG_HOTSPOT ?= n
 MAXIMAL_VARS := LTO=1
 # Left out of tools/ci.sh's maximal configuration: PPP stands in for the USB network adapter on UART-only radios
 # (docs/spec/ppp.md), and this one has the adapter; the APRS iGate is off by default (above); French, off by default,
