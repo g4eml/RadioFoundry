@@ -48,6 +48,17 @@ CONFIG_BCAST_FM ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
 CONFIG_SNMP ?= n
 CONFIG_NET_RIGCTL ?= n
+# G4EML's build: no P25, NXDN, DMR Tier III trunking or DMR privacy and AES, and nothing on the host link but CPS and
+# the debug link (no USB network adapter, so no IP gateway or its services, and no MMDVM hotspot). English only is set
+# below. Each still builds when turned back on
+CONFIG_P25 ?= n
+CONFIG_NXDN ?= n
+CONFIG_DMR_TRUNK ?= n
+CONFIG_DMR_PRIVACY ?= n
+CONFIG_DMR_AES ?= n
+CONFIG_USB_NETWORK ?= n
+CONFIG_DMR_IP_GATEWAY ?= n
+CONFIG_HOTSPOT ?= n
 # What the hardware can't do, and what the hardware can do but this board's code doesn't yet, one switch per line with
 # the reason (docs/build-config.md, "Unsupported, not written, unconfirmed"; tools/boards.py checks there is one). ci's
 # maximal configuration leaves both lists off
