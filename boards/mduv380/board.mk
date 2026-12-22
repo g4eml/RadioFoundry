@@ -31,3 +31,6 @@ BOARD_APRS_TAP := y
 DISPLAY_INSET := 0
 DISPLAY_INSET_TOP := 1
 DISPLAY_INSET_LEFT := 2
+# Through a repeater, no listening between our bursts: on this radio the receiver doesn't hear the repeater there, so
+# every over was taken as the repeater dropping under it, ended, woken again and refused (checked on a 5 W MD-UV390)
+MCU_DEFS   += -DDMR_CALL_TX_LISTEN=0
