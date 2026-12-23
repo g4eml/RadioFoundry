@@ -79,6 +79,11 @@ The AT1846S register tables of [hardware-dm1701.md](hardware-dm1701.md) apply, w
   this board: 0x8543 at 31 of them (408.1-468.3 MHz), 0x8643 at 405.4, 439.6, 454.9 and 455.1 MHz, 0x8443 at 407.1 MHz
   (`rf_spurs` in `boards/mduv380/board.c`), the same on the 5 W and 10 W builds. A frequency set ends with
   reg 0x30 = 0x4026 (RX on, band bits 00).
+- **Overload above about -8 dBm.** On a 5 W MD-UV390 (service monitor, UHF carrier, 2026-12-23) the 0x1B RSSI byte
+  climbs to 127 at -9 dBm in (noise byte 7, 0x1C = 0xFC01). At -7 dBm it drops to 1 (noise byte 2, 0x1C = 0xCC00), so
+  the meter shows about -150 dBm. The chip's squelch flag (0x1C bit 0) clears with it, and FM audio mutes. A
+  modulated signal that strong makes the reading jump around. It happens only next to another transmitter, so it is
+  left as is. The AGC register 0x32 at 0x4490 or 0x4495 makes no difference. VHF not measured.
 
 HR_C6000: as the DM-1701, including the calibration-driven reference oscillator and modulation. The register sequences
 in the images equal the DM-1701's except: extra 0xE4 = 0x27 writes in the FM TX setup; no 0xE4 = 0x24 / 0x23 writes in
